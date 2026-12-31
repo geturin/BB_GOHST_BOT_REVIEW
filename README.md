@@ -1,6 +1,6 @@
 # RE:FRAME · BBCF 录像复盘
 
-**v0.1.0 预发布**　[下载源码与离线预览](https://github.com/geturin/BB_GOHST_BOT_REVIEW/releases/tag/v0.1.0) · [工作台手册](AutoReview/README.md) · [本地构建](native/README.md) · [剪辑 Agent 指南](docs/VIDEO_AGENT.md)
+**v0.1.0 预发布**　[下载源码与离线预览](https://github.com/geturin/BB_GOHST_BOT_REVIEW/releases/tag/v0.1.0) · [48 秒界面演示](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.1.0/ReFrame-UI-Demo-v0.1.0.mp4) · [工作台手册](AutoReview/README.md) · [本地构建](native/README.md) · [剪辑 Agent 指南](docs/VIDEO_AGENT.md)
 
 如果当时多防了一拍，能挡住下一击吗？同一个起手，有没有伤害更高的路线？
 
@@ -12,9 +12,9 @@ RE:FRAME 用《苍翼默示录 神观之梦》的 Steam 版录像做对比实验
 
 | 目标 | 从这里开始 |
 | --- | --- |
-| 先看界面 | 下载 [单文件工作台预览](https://github.com/geturin/BB_GOHST_BOT_REVIEW/releases/download/v0.1.0/ReFrame-Preview-v0.1.0.html) 到电脑，用浏览器打开，点页脚“示例报告”。也可直接打开源码中的 `AutoReview/demo.html`。 |
+| 先看界面 | 下载 [单文件工作台预览](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.1.0/ReFrame-Preview-v0.1.0.html) 到电脑，用浏览器打开，点页脚“示例报告”。也可直接打开源码中的 `AutoReview/demo.html`。 |
 | 已有复盘，想剪视频 | 看[本地剪辑指南](docs/VIDEO_AGENT.md)。脚本通过 HTML 模板生成 1080p 截图，并可把已导出的对比片插入无声粗剪。这个流程无需游戏或 DLL。 |
-| 想用自己的录像分析 | 下载[项目源码包](https://github.com/geturin/BB_GOHST_BOT_REVIEW/releases/download/v0.1.0/ReFrame-Source-v0.1.0.zip)，按下文准备复盘组件。 |
+| 想用自己的录像分析 | 下载[项目源码包](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.1.0/ReFrame-Source-v0.1.0.zip)，按下文准备复盘组件。 |
 
 **发布范围**　这是基于 [BBCF Improvement Mod v9.0.1](https://github.com/HaiKamDesu/BBCF-Improvement-Mod/tree/87439d1f3c7418bec0d3144990fe8acded3347e1) 的独立社区项目。当前提供工作台源码、游戏端补丁、构建脚本、离线预览和剪辑工具。上游使用的 Detours 1.5 静态库仍需核清再分发许可和对应源码，公开下载不含预编译 DLL。也不附游戏、运行环境、真实录像、模型或训练集。演示中的输入、血量和分数均为合成数据。
 
