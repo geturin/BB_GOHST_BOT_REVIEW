@@ -1,0 +1,3 @@
+9ecb49e1848b59fa63915ebccae33fa1b027b9b2155eb5b63e272b8092f0582b  ReFrame-Preview-v0.1.0.html
+b8784d025a2b69fcef9eef513714a55218a90c78b7eab2b8a666fd94db25833e  ReFrame-Source-v0.1.0.zip
+faa1450eec712718f6c4359d86fff409e8c99dce4ae0cef99af8ad09b36583d6  ReFrame-UI-Demo-v0.1.0.mp4
