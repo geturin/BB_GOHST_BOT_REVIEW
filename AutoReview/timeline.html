@@ -1,0 +1,849 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob: file:; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light">
+<title>BBCF · 对局复盘</title>
+<style>:root{--ink:#211f1b;--red:#bd291a;--paper:#f8f6ef;--tint:#f8e5da;--line:#cac5b8;--gray:#605e56;--mono:"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}html{background:var(--paper);color:var(--ink);font:16px/1.52 Arial,"Microsoft YaHei UI","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}body,p,h1,h2,h3{margin:0}
+button,select,.file{font:inherit;font-size:14px;font-weight:650;color:inherit;background:transparent;cursor:pointer;border:1px solid var(--gray);padding:7px 11px;border-radius:2px;transition:background-color .18s,color .18s}
+select{background:var(--paper);max-width:100%}button:disabled{color:#77736b;border-color:#c6c1b7;cursor:default}
+button:enabled:hover,.file:hover{color:white;background:var(--ink)}button.primary{background:var(--red);border-color:var(--red);color:white}
+:focus-visible,.file:focus-within{outline:3px solid #005dac;outline-offset:3px}
+[hidden]{display:none!important}main{margin:auto;width:min(1240px,90vw);padding:0 0 30px}
+h1{font-size:clamp(30px,3.7vw,53px);font-weight:950;letter-spacing:-.05em;line-height:1.15}
+h2{font-size:21px;font-weight:850;letter-spacing:-.015em}h3{font-size:18px}
+h1,h2,h3,p,span,.wrap{overflow-wrap:anywhere}.flex,.logo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}.between{justify-content:space-between}
+.mono,.tick,td,.rank,#anchor,.index,#source{font-family:var(--mono)}
+small,.hint,.small{color:var(--gray);font-size:14px;font-weight:400}small,.small{font-size:13px}
+.teal,.loss,.gold,#differences,#offset,.index{color:var(--red)}.gain,.positive{color:#006744}
+header{border-bottom:2px solid var(--ink);min-height:68px}
+.logo{gap:8px;font:1000 italic 25px/1 Arial;letter-spacing:-1.5px}
+.logo span{display:block;white-space:nowrap}.logo small{display:block;font:700 11px/1.25 var(--mono);letter-spacing:1.2px;margin-top:5px;color:var(--ink)}
+#mode,#title{font-weight:700;font-size:14px}#mode.demo{color:var(--red)}#title{border-left:1px solid var(--line);padding-left:15px}
+#demo{margin-top:14px;padding:9px 14px;display:flex;align-items:center;gap:17px;border-left:4px solid var(--red);background:var(--tint);font-size:14px}
+#demo b{white-space:nowrap;color:#972015}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto 225px;gap:36px;align-items:center;min-height:145px;border-bottom:2px solid var(--ink)}
+.lead{padding:20px 0}#match{margin-top:8px;font-size:15px;color:var(--gray)}
+#side{color:var(--red);font-weight:700}#side:after{content:' /';margin-left:8px;color:#938b7c}
+.art{height:100%;background:url('data:image/webp;base64,/*STICK*/') no-repeat right center / 115% auto;mix-blend-mode:multiply}
+.metrics{display:flex;gap:22px}.metrics>div{border-left:1px solid var(--line);padding-left:20px}
+.metrics b{display:block;font:800 34px/1.15 Arial;letter-spacing:-.04em;margin-bottom:2px}
+.timeline{padding:19px 0 16px;border-bottom:2px solid var(--ink)}
+.round{display:grid;grid-template-columns:42px minmax(0,1fr) 60px;gap:14px;align-items:end;padding:6px 0}
+.round strong{font:italic 900 19px/1.2 Arial}.round small{font-family:var(--mono);text-align:right}
+.rail{isolation:isolate;position:relative;height:36px;min-width:0;border-bottom:1px solid #706d63;background:repeating-linear-gradient(90deg,#9f9a8e 0 1px,transparent 1px 2%) left bottom / 100% 5px no-repeat;margin-bottom:8px}
+.rail:empty:before,.rail.excluded:before{content:'无保留点';font-size:13px;color:var(--gray)}
+.rail.excluded:before{content:'没有匹配点'}
+.marker{position:absolute;transform:translateX(-50%);height:23px;min-width:30px;padding:0 5px;font:700 14px/1 var(--mono);color:var(--ink);border:1px solid var(--ink);background:var(--paper);border-radius:0}
+.marker:after{pointer-events:none;content:'';position:absolute;top:100%;left:calc(50% + var(--shift));height:var(--stem);border-left:2px solid var(--ink)}
+.marker[aria-current=true]{background:var(--red);border-color:var(--red);color:#fff;z-index:2}
+.marker[aria-current=true]:after{border-color:var(--red)}
+#criteria{margin-top:8px}#empty{padding:25px 0}
+.layout{display:grid;grid-template-columns:minmax(282px,28%) minmax(0,1fr);gap:3.6%;margin:26px 0}
+aside{position:sticky;top:13px;align-self:start;min-width:0}
+.aside-head{padding:0 0 14px;border-bottom:2px solid var(--ink)}.aside-head p{margin-top:4px}
+#queue{max-height:calc(100vh - 140px);overflow:auto;padding-bottom:4px}
+.point{display:grid;grid-template-columns:33px minmax(0,1fr) auto;width:100%;gap:7px;align-items:start;text-align:left;border:0;border-bottom:1px solid var(--line);padding:15px 12px 13px 10px;border-radius:0;font-size:17px}
+.point:focus-visible{outline-offset:-3px}.point[aria-current=true]{background:var(--tint);box-shadow:inset 4px 0 var(--red)}
+.point[aria-current=true] strong,.point[aria-current=true] .value,.point[aria-current=true] .rank{color:var(--red)}
+.point:enabled:hover{background:#ebe6d9;color:var(--ink)}
+.point small{display:block;margin-top:3px}.point .mono{font-size:14px}.rank{color:var(--gray);font-size:15px;padding-top:2px}.value{text-align:right;font:800 26px/1.2 Arial;letter-spacing:-.04em}.value small{letter-spacing:0}
+#detail{min-width:0;scroll-margin-top:12px;border-left:1px solid var(--line);padding-left:5%}
+#kind{font-size:30px;line-height:1.18}.index{font-size:15px;font-weight:700}
+#anchor{font-size:18px;font-weight:700}
+#reason{margin:11px 0 16px;color:#534e45}
+.summary{display:grid;grid-template-columns:1fr 1fr 1.25fr;background:#edeae0;padding:16px 0}
+.summary div{padding:0 18px;min-width:0}.summary div+div{border-left:1px solid var(--line)}
+.summary span{font-size:14px;color:#565249}.summary strong{display:block;font:800 clamp(25px,2.9vw,38px)/1.2 Arial;margin-top:4px;letter-spacing:-.04em}
+.summary strong span{margin-left:8px;font-size:14px;letter-spacing:0;font-weight:500}
+hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+#seedInfo{font-size:14px}#turn{font-weight:700}
+.numbers{display:flex;gap:12px;align-items:baseline}
+#frame{font:bold 26px/1 var(--mono)}#offset,#differences{font:700 14px/1.3 var(--mono)}
+.deck{padding:9px 0;margin:10px 0 4px}.lane{display:grid;align-items:center;grid-template-columns:74px 90px minmax(0,1fr);gap:8px;min-height:34px;font-size:14px}
+.lane strong{font:700 15px var(--mono)}.lane strong i{display:inline-block;width:24px;font:700 17px Arial}.lane.ghost,.lane.diff{color:var(--red)}
+.lane.opponent{color:#5b574e}.lane.diff{min-height:26px}.diff .band{height:9px}.diff .band span{opacity:1;background:repeating-linear-gradient(115deg,var(--red) 0 3px,transparent 3px 5px)}
+.band{position:relative;overflow:hidden;background:#e3dfd5;height:20px;cursor:crosshair}
+.band span{position:absolute;top:0;bottom:0;background:currentColor;opacity:.38;border-right:1px solid var(--paper)}
+.band .press{opacity:1}.band:after{position:absolute;content:'';left:var(--cursor);top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 0 1px var(--ink);transform:translateX(-1px);pointer-events:none}
+input[type=range]{margin:5px 0 0;width:100%;accent-color:var(--red);cursor:ew-resize}.scrub{margin-left:180px}
+.actions{margin:2px 0 12px}.keys{gap:7px}.keys button,.keys select{padding:7px 10px}
+table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:15px;margin-top:12px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;overflow-wrap:anywhere}
+th:first-child{width:32%;text-align:left}thead{border-block:1.5px solid var(--ink);font-size:14px}td.outcome{font-family:inherit}tr.emph{background:#edeae0}tr.emph>*{font-weight:800}
+.note{border-top:2px solid var(--ink);padding:15px 0}.note summary{cursor:pointer;font-weight:700}.note p{margin:12px 0;font-size:15px}
+.file{display:inline-flex;align-items:center;position:relative;overflow:hidden}.file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+video{display:block;width:100%;max-height:64vh;margin:12px 0;background:var(--ink)}.foot{padding:15px 0 0;border-top:1px solid var(--line)}
+@media(max-width:1060px){main{width:93vw}.hero{grid-template-columns:1fr auto 160px;gap:12px}.metrics{gap:14px}.metrics>div{padding-left:13px}.summary>div{padding:0 12px}.layout{gap:2.4%}#detail{padding-left:4%}}
+@media(max-width:850px){.layout{display:block}aside{position:static}.hero{grid-template-columns:1fr auto;min-height:120px}.art{display:none}#queue{max-height:190px}.point{grid-template-columns:35px 1fr auto;align-items:center;padding:12px}.point .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:13px}.point small{margin-top:0}.value{font-size:21px}.value small{display:none}#detail{border-top:2px solid var(--ink);margin-top:18px;padding:20px 0 0;border-left:0}}
+@media(max-width:610px){main{width:calc(100% - 32px)}header{padding:13px 0;gap:5px!important}.logo{font-size:20px}.logo small{font-size:10px}#title{display:none}#demo{display:block;font-size:13px;margin-top:11px}#demo b{display:block;margin-bottom:3px}.hero{display:block;padding:0 0 16px}h1{font-size:34px}.metrics{justify-content:start;gap:22px}.metrics>div{padding-left:12px}.metrics>div:first-child{padding-left:0;border:0}.metrics b{font-size:26px}.lead{padding:14px 0 12px}#match{font-size:14px}h2{font-size:19px}.round{gap:6px;grid-template-columns:29px 1fr 46px}.round strong{font-size:16px}.round small{font-size:12px}.marker{min-width:26px}.timeline{padding:12px 0}.flex{gap:7px}.layout{margin-top:18px}#anchor{font-size:15px}#kind{font-size:24px}#reason{font-size:14px}.point{padding:11px 8px;font-size:16px;grid-template-columns:24px 1fr auto}.point .wrap{gap:6px 12px}.point .wrap small:last-child{display:none}.summary{padding:13px 0;grid-template-columns:1fr .95fr 1.2fr}.summary>div{padding:0 8px}.summary span,.summary strong span{font-size:13px}.summary strong{font-size:23px}.summary strong span{display:block;margin:3px 0}.lane{grid-template-columns:59px 71px minmax(0,1fr);gap:5px;font-size:13px}.lane strong{font-size:13px}.lane strong i{width:19px}.scrub{margin-left:140px}.keys button,.keys select{font-size:13px;padding:7px}.hint{font-size:13px}td,th{font-size:13px;padding:8px 4px}#runScore,#turn{font-size:13px}#queue{max-height:145px}.summary>div{display:flex;flex-direction:column;justify-content:space-between}}
+@media(max-width:355px){.summary strong{font-size:20px}.summary>div{padding:0 5px}.point .wrap{gap:3px}.point .mono{font-size:13px}#kind{font-size:21px}.logo svg{width:28px}.metrics{gap:12px}.summary span{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.ending{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 15px}
+.ending>div{border-left:3px solid currentColor;padding:7px 10px;background:rgba(70,76,83,.045)}
+.ending b{display:block;font-size:15px}.ending small{display:block;margin-top:4px;line-height:1.4}
+.ending .bar{height:4px;background:currentColor;margin-top:8px}
+@media(max-width:510px){.ending{gap:6px}.ending>div{padding:6px}.ending b{font-size:14px}}
+#search{border-bottom:2px solid var(--ink);scroll-margin:12px}
+#search>summary{display:flex;gap:8px 20px;align-items:center;flex-wrap:wrap;padding:15px 0;cursor:pointer;list-style:none}
+#search>summary::-webkit-details-marker{display:none}
+#search>summary strong{font-size:19px}#search>summary::after{content:'查看试招 ＋';margin-left:auto;color:var(--red);font-size:14px;font-weight:700}
+#search[open]>summary::after{content:'收起 －'}#searchCount{color:var(--gray);font-size:14px}
+#searchMessage{padding:0 0 14px}
+#searchMain{padding:0 0 17px;min-width:0}
+#searchEvent{min-width:0;width:min(100%,330px)}
+.search-toolbar{border-top:1px solid var(--line);padding:14px 0}
+#search .search-event-heading{flex:1 1 440px}
+.search-items{display:grid;grid-template-columns:minmax(270px,1fr) minmax(0,1.65fr);border:1px solid var(--line);background:#f2efe6;min-width:0}
+#choices{max-height:384px;overflow:auto;overscroll-behavior:contain;background:var(--paper);border-right:1px solid var(--line)}
+#choices button{display:grid;grid-template-columns:minmax(0,1fr) auto;text-align:left;align-items:center;gap:4px 8px;width:100%;padding:11px 14px;border-radius:0;border:0;font-size:15px;border-bottom:1px solid var(--line)}
+#choices button:last-child{border-bottom:0}
+#choices button:focus-visible{outline-offset:-4px}
+#choices button[aria-pressed=true]{background:var(--tint);box-shadow:inset 4px 0 var(--red);color:var(--red)}
+#choices button:hover{background:#edeae0;color:var(--ink)}
+#choices button small{grid-column:1/-1;overflow-wrap:anywhere}
+.search-info{padding:14px 20px;min-width:0}
+#searchReason{margin:6px 0;font-size:14px}
+#searchTimes{font-size:13px;color:var(--gray)}
+#presses{font:600 14px/1.5 var(--mono);margin-top:6px;overflow-wrap:anywhere}
+#searchData{margin:10px 0 0}
+#searchData th,#searchData td{padding:5px 8px;font-size:14px}
+#searchData th:first-child{width:30%}
+#searchHelp{margin-top:12px}
+#otherChoices{font-size:14px;padding:6px 10px;color:var(--red);border:1px solid var(--red)}
+#otherChoices:hover{background:var(--red);color:white}
+@media(max-width:800px){
+ #search>summary{gap:5px 12px}#searchCount{order:3;flex:0 0 100%}
+ .search-items{display:block}
+ #choices{max-height:164px;border-right:0;border-bottom:1px solid var(--line)}
+ #choices button{padding:8px 10px;gap:0 6px}
+ .search-info{padding:11px}
+ #searchData td,#searchData th{padding:6px 3px;font-size:13px}
+ #searchEvent{width:100%}.search-toolbar{gap:8px}.search-info h3{font-size:17px}
+}
+#filters{margin:12px 0 8px}
+#scrollNote{display:none}
+@media(max-width:850px){
+ #rounds.wide{overflow-x:auto;padding-bottom:4px}
+ #rounds.wide .round{min-width:1060px}
+ #rounds.wide+#scrollNote{display:block;margin-top:6px}
+}
+.filter-row,#groups,.filter-tools,#visibleSummary{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.filter-row,#visibleSummary{justify-content:space-between}
+#groups{gap:0;border:1px solid var(--line);border-radius:2px;overflow:hidden}
+#groups button{padding:8px 11px;border:0;border-radius:0}
+#groups button span{font:600 12px var(--mono);margin-left:6px;opacity:.82}
+#groups button[aria-pressed=true]{background:var(--ink);color:white}
+#findPoint{border:1px solid var(--gray);font:14px var(--mono);color:inherit;background:transparent;border-radius:2px;padding:9px 10px;width:175px;min-width:0}
+#resetFilters{border:0;color:var(--red);padding-inline:3px}
+#resetFilters:hover{background:transparent;text-decoration:underline}
+#visibleSummary{margin-top:10px;gap:5px 14px;font-size:14px;color:var(--gray)}
+#visibleSummary label{display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink)}
+#similar{accent-color:var(--red);margin:0;width:16px;height:16px}
+#filterStats{font-weight:650;color:var(--ink)}
+#noMatch{padding:16px 0 4px}
+#noMatch button{margin-top:8px}
+#changes{border-bottom:1px solid var(--line)}
+#changes summary{cursor:pointer;padding:13px 0;font-weight:700}
+#changes summary span{font-weight:400;margin-left:12px;color:var(--gray);font-size:14px}
+#changeList{max-height:290px;overflow:auto;padding-bottom:12px}
+#changeList div{display:grid;grid-template-columns:104px 1fr;align-items:baseline;gap:12px;border-top:1px solid var(--line);padding:9px 2px;font-size:14px}
+#changeList button{padding:0;text-align:left;color:var(--red);border:none;text-decoration:underline;text-underline-offset:3px}
+#changeList button:hover{background:none;color:var(--ink)}
+#changeList button:focus-visible{outline-offset:1px}
+#detailContext{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:8px 0;color:var(--gray);font-size:14px}
+#jumpSimilar{border:none;color:var(--red);padding:0;text-decoration:underline;text-underline-offset:3px}
+#jumpSimilar:hover{background:transparent;color:var(--ink)}
+.video-state{font-size:13px;font-weight:700;color:var(--gray)}
+.video-state.recorded{color:#006744}
+.video-state.recorded:before{content:'▶';font-size:10px;margin-right:4px;vertical-align:1px}
+.point .context{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 9px;font-size:13px;font-weight:400;color:var(--gray);margin-top:4px}
+.point .context .similar-note{color:var(--red)}
+#recordHint{background:#edeae0;padding:8px 12px;font-size:14px;overflow-wrap:anywhere}
+#recordHint b{font-family:var(--mono)}
+#rankInfo{line-height:1.5;margin-top:6px;color:var(--gray);font-size:14px}
+@media(max-width:1020px){
+ #groups button{padding-inline:9px}
+ #findPoint{width:155px}
+}
+@media(max-width:610px){
+ .filter-row,.filter-tools{width:100%;gap:6px}
+ #groups{border:0;gap:3px}
+ #groups button{padding:5px 8px;background:#edeae0}
+ #groups button:hover{background:var(--ink)}
+ .filter-tools{margin-top:3px}
+ #findPoint{flex:1 1 90px;padding-inline:7px}
+ #videoFilter{padding-inline:5px}
+ #visibleSummary{font-size:13px}
+ #changeList div{grid-template-columns:82px minmax(0,1fr);gap:6px;font-size:13px}
+ #changes summary span{display:block;margin-left:18px}
+ .point .context{margin:0}
+ .point .wrap{display:block}
+ #detailContext{font-size:13px}
+}
+</style>
+</head>
+<body>
+<main>
+<header class="flex between"><div class="logo"><svg width="42" height="37" viewBox="0 0 44 37" fill="none" aria-hidden="true"><path d="M0 19 22 3l-4 31zM20 19 42 3l-4 31z" fill="#bd291a"/></svg><span>RE:FRAME<small>BBCF REPLAY LAB</small></span></div>
+<div class="flex"><span id="mode">离线复盘</span><span id="title"></span></div></header>
+<div hidden id="demo" role="note"><b>合成演示 · 非实战结果</b><span>双方按键、接管输入、血量、硬直与评分均为模拟数据。</span></div>
+<div class="hero">
+ <div class="lead"><h1 id="matchup"></h1><div class="flex" id="match"><span id="side"></span><span id="bot"></span></div></div>
+ <div class="metrics"><div><b id="tested"></b><small>已测起点</small></div><div><b id="rejected"></b><small>校验失败</small></div><div><b class="teal" id="kept"></b><small>复盘标记</small></div></div>
+ <div class="art" aria-hidden="true"></div>
+</div>
+<section class="timeline card" aria-label="逐回合时间轴">
+ <div class="flex between"><h2>回合时间轴</h2><small>点击编号查看分支，帧号从 0 开始</small></div>
+ <div id="filters" hidden>
+  <div class="filter-row">
+   <div id="groups" role="group" aria-label="按接管起点或试招筛选"></div>
+   <div class="filter-tools">
+    <select id="videoFilter" aria-label="按录制状态筛选"></select>
+    <input type="search" id="findPoint" aria-label="查找回合帧号或原编号" placeholder="R1-F1569 或 03" autocomplete="off">
+    <button id="resetFilters">重置</button>
+   </div>
+  </div>
+  <div id="visibleSummary">
+   <span id="filterStats" role="status"></span>
+   <label id="similarControl" hidden><input type="checkbox" id="similar"><span id="similarLabel"></span></label>
+  </div>
+  <p class="hint" style="margin-top:4px">按接管起点分类，标题说明改善结果。仅分析的标记也已通过校验，可在工作台选点录制。</p>
+  <div id="noMatch" hidden><p id="noMatchText"></p><button id="showAll">查看全部标记</button></div>
+ </div>
+ <div id="rounds"></div><p class="hint" id="scrollNote">标记较密，可横向滚动时间轴。</p>
+ <p id="criteria" class="hint" hidden></p>
+</section>
+<details id="changes" hidden>
+ <summary>旧标记去向<span id="changeCount"></span></summary>
+ <div id="changeList"></div>
+</details>
+<details id="search" hidden>
+ <summary><strong>抗压搜索</strong><b id="searchWins"></b><span id="searchCount"></span></summary>
+ <p id="searchMessage" class="hint" hidden></p>
+ <div id="searchMain" hidden>
+  <div class="flex between search-toolbar">
+   <div class="flex search-event-heading"><label for="searchEvent"><b>压制节点</b></label><select id="searchEvent"></select></div>
+   <span class="hint" id="eventInfo"></span>
+   <button class="primary" id="viewWinner" hidden>查看改善方案的按键 ↓</button>
+  </div>
+  <div class="search-items">
+   <div id="choices" role="group" aria-label="全部试招方案"></div>
+   <div class="search-info" aria-live="polite">
+    <div class="flex between"><h3 id="searchTitle"></h3><b id="searchStatus"></b></div>
+    <p id="searchReason"></p><p id="searchTimes"></p><p id="presses"></p>
+    <table id="searchData" aria-label="原局与试招结果">
+     <thead><tr><th scope="col">指标</th><th scope="col">原局</th><th scope="col" class="teal">试招</th><th scope="col">差值</th></tr></thead>
+     <tbody id="searchRows"></tbody>
+    </table>
+   </div>
+  </div>
+  <p class="hint" id="searchHelp">每处先原样重放一次作对照，再逐项试招。对手沿用录像输入。试招列表按回滚点朝向换算，6 代表前，提前或延后均相对事件帧。两路对比到同一帧，最长 120 帧。结果无法证明指令成立或存在必然空隙。</p>
+ </div>
+</details>
+<div class="card" id="empty" hidden><h2>没有保留的复盘点</h2><p class="hint">本次没有符合保留条件的结果。其他时机和操作仍可能有效。</p></div>
+<div class="layout" id="layout" hidden>
+ <aside class="card">
+  <div class="aside-head"><div class="flex between"><h2>复盘优先级</h2><small>编号按原排名保留</small></div>
+   <p class="hint">按复盘价值降序排列，分数不表示胜率。</p>
+  </div>
+  <nav id="queue" aria-label="复盘点列表"></nav>
+ </aside>
+ <section class="card" id="detail" aria-label="选中分支的比较">
+  <div class="flex between"><div class="flex"><span class="index" id="ordinal"></span><h2 id="kind"></h2></div><span class="label mono" id="anchor"></span></div>
+  <div id="detailContext"><span id="phaseLabel"></span><span id="clipState"></span><button id="jumpSimilar" hidden></button></div>
+  <p id="recordHint" hidden></p>
+  <p id="reason"></p><div hidden id="horizonInfo" class="ending"></div>
+  <div class="summary">
+   <div><span>复盘价值</span><strong class="teal" id="score"></strong></div>
+   <div><span id="passlabel">达标次数</span><strong id="improved"></strong></div>
+   <div><span id="swingLabel">净血差增益中位数</span><strong id="median"></strong></div>
+  </div>
+  <p class="hint" id="passInfo" style="margin-top:7px"></p>
+  <p id="rankInfo" hidden></p>
+  <hr>
+  <div class="flex between"><div class="flex" id="seeds"><label for="seed"><b>随机种子</b></label><select id="seed"></select></div>
+   <button id="otherChoices" hidden>查看同一节点的全部试招 ↑</button>
+   <div class="flex" id="seedInfo"><span id="runScore"></span><span id="turn" class="label"></span></div>
+  </div>
+  <div class="flex between" style="margin-top:16px"><div class="numbers"><output id="frame" for="position"></output><span id="offset"></span></div><span id="differences" class="gold"></span></div>
+  <video id="clip" hidden muted controls playsinline preload="metadata" aria-label="原录像与 Ghost 的本地并排录像"></video>
+  <div class="deck" id="deck">
+   <div class="lane original"><span id="ownLabel"></span><strong id="aNow"></strong><div class="band" id="aTrack"></div></div>
+   <div class="lane ghost"><span id="gLabel">Ghost</span><strong id="gNow"></strong><div class="band" id="gTrack"></div></div>
+   <div class="lane opponent"><span id="oppLabel"></span><strong id="bNow"></strong><div class="band" id="bTrack"></div></div>
+   <div class="lane diff"><span>输入差异</span><span id="diffNow" class="small"></span><div class="band" id="dTrack"></div></div>
+   <div class="scrub"><input type="range" min="0" step="1" id="position" aria-label="逐帧查看输入"><div class="flex between"><small class="tick" id="from"></small><small class="tick" id="to"></small></div></div>
+  </div>
+  <div class="flex between actions">
+   <div class="flex keys">
+    <button id="play" class="primary">播放按键</button>
+    <select id="speed" aria-label="按键播放速度"><option value="6">0.1×</option><option value="15" selected>0.25×</option><option value="30">0.5×</option><option value="60">1×</option></select>
+    <button id="prev">−1 帧</button><button id="next">+1 帧</button>
+   </div>
+   <div class="flex keys"><button id="reset">回到起点</button><button id="first">首次不同</button><button id="diffNext">下一处不同</button></div>
+  </div>
+  <p class="hint">点击色带或按左右键逐帧查看，按住 Shift 每次跳 5 帧。方向按屏幕坐标显示，5 为中立，实色表示按下攻击键。对手始终沿用原录像输入。</p>
+  <hr>
+  <div class="flex between"><h3>本次交手的结果</h3><span class="label" id="length"></span></div>
+  <table aria-label="原录像与当前分支结果"><thead><tr><th scope="col">指标</th><th class="blue" scope="col">原录像</th><th class="teal" scope="col" id="gColumn">Ghost</th><th scope="col">分支差值</th></tr></thead><tbody id="outcomes"></tbody></table>
+  <p id="parts" class="hint" hidden style="margin-top:9px"></p>
+  <p class="hint" style="margin-top:9px">差值按分支减原录像计算。伤害按 HP 净减少量统计，负数表示净回复。两路从相同状态出发，结束后不再推算。受压时间含受击硬直和防御硬直。</p>
+  <hr>
+  <div class="flex between"><h3>双画面对照视频 <small>可选</small></h3>
+   <div class="flex"><button class="plain" id="rep" hidden>切回代表种子</button><label class="file" id="choose">选择本地 MP4<input id="file" type="file" accept="video/mp4,.mp4" aria-label="选择本地 MP4"></label><button id="remove" hidden>移除</button></div>
+  </div>
+  <p id="clipNote" class="hint" role="status" style="margin-top:8px"></p>
+
+ </section>
+</div>
+<details class="card note"><summary>怎么看评分、先手与热量</summary>
+ <p id="searchRule" hidden><b>抗压搜索</b> 逐项试预设按键和时机，每处只标记得分最高的改善方案。其他尝试可在上方列表查看。试招分数用于排序，无法估计真人对局中的成功率。纯脱压要求至少少受控 12 帧、末段连续 18 帧无受控且未被打中。防后反击要求输入分歧后先打中、此前 30 帧内有防御硬直并多打至少 100 HP。屏障净耗为起点减终点的百分点，负值表示回复。</p>
+ <p><b>复盘价值</b> 用于给这一场中保留的点位排序。<b>Ghost 改善分</b> 对应单个随机种子的分支。达标次数与净血差增益中位数汇总了同一点的多次尝试，均不代表胜率。一般取改善分居中的一次。连段增伤点从满足增伤条件的分支中取中间一次。</p>
+ <p><b>Ghost 反击判据</b> 要求原玩家在观察时段内受击或防御硬直累计至少 12 帧，且原路线没有先打中。在 Ghost 分支中，对手必须先于己方出现受击或无防御硬直的损血。它只能提示可能抢回先手，不能证明直防、升龙或指令受理成功。未触发也不等于反击失败。</p>
+ <p><b>净血差</b> 为造成伤害减去承受伤害，正增益表示接管后的净血差更高。<b>热量消耗</b> 累计计算热量下降的百分比，期间增加的热量不抵扣，差值单位为百分点。</p>
+ <p><b>比较边界</b> 对手的按键序列保持不变。Ghost 改变局面后，对手不会像真人一样相应调整。换一个随机种子，首次不同的位置、交手时长和结算结果都可能变化。</p>
+</details>
+<footer class="flex between foot"><small id="source"></small><small>本地页面 · 所选视频仅在当前标签页播放</small></footer>
+<noscript>请在浏览器中启用 JavaScript 查看时间轴。页面不需要联网。</noscript>
+</main>
+<script id="report" type="application/json">/*REPORT_JSON*/</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const report = JSON.parse($('report').textContent);
+const points = [...report.points].sort((a,b) => b.score-a.score || a.round-b.round || a.frame-b.frame);
+const text = (id,value) => { $(id).textContent=value; };
+const item = (type,value,cls='') => {const el=document.createElement(type);el.textContent=value;el.className=cls;return el;};
+const number = x => new Intl.NumberFormat('zh-CN',{maximumFractionDigits:1}).format(x);
+const delta = x => (x>0?'+':'')+number(x);
+const tint = x => x>0?'gain':x<0?'loss':'';
+const clamp = (n,min,max) => Math.min(max,Math.max(min,n));
+const idx = i => String(i+1).padStart(2,'0');
+const anchor = p => 'R'+p.round+' · F'+p.frame;
+const hold = (id,v,unit='') => {$(id).replaceChildren(document.createTextNode(v),item('span',unit));};
+const code = w => String(w&15)+[...'ABCD'].filter((_,k)=>w&(16<<k)).join('');
+const arrows = ['','↙','↓','↘','←','·','→','↖','↑','↗'];
+const setCommand = (id,v) => {$(id).replaceChildren(item('i',arrows[v&15]),document.createTextNode(code(v)));};
+let rank=-1,runIndex=0,frame=0,diffs=[],timer=0;
+const point=()=>points[rank], run=()=>point().runs[runIndex];
+const markerNodes=[],listNodes=[],rails=[];
+const clip=$('clip'),clips=new Map();
+const catalog=report.catalog?.items||{};
+const categories=['立回','防守','压制','连段','试招','其他'];
+const recommendations=new Set(report.catalog?.recommended||[]);
+const recorded=new Set(Array.isArray(report.videos)?report.videos:[]);
+const indexById=new Map(points.map((p,i)=>[p.id,i]));
+const meta=points.map((p,i)=>{
+ const saved=catalog[p.id]||{}, phase=saved.phase||p.phase||p.runs[p.representative].phase;
+ const inferred=p.defense?'试招':p.combo||p.route?'连段':phase;
+ const group=categories.includes(saved.group)?saved.group:categories.includes(inferred)?inferred:'其他';
+ const duplicate=indexById.get(saved.duplicate);
+ return {group,phase,duplicate:duplicate===i?undefined:duplicate,
+         video:recorded.has(p.id),recommended:recommendations.has(p.id)};
+});
+const videoLabel=i=>meta[i].video?'已录视频':'仅分析';
+const videoStyle=i=>'video-state'+(meta[i].video?' recorded':'');
+const phaseLabel=i=>{
+ const m=meta[i];
+ return m.group==='试招'?'预设试招':m.group==='其他'?'起点未分类':'起点 · '+m.group;
+};
+let activeGroup='';
+const search=report.defense;
+const checks=Array.isArray(search?.anchors)?search.anchors:[];
+const clockLabel=n=>Number.isFinite(n)?(n===0?'同帧':(n<0?'提前 ':'延后 ')+Math.abs(n)+' F'):'—';
+const matchCheck=p=>checks.findIndex(a=>a.id===p.id);
+const optionState={better:'改善',same:'相近',worse:'更差',invalid:'未计入',trade:'有取舍'};
+function searchInit(){
+ if(!search || search.level==='off')return;
+ const levels={light:'轻量',standard:'标准',deep:'深入'};
+ $('search').hidden=false;$('searchRule').hidden=false;
+ $('search').open=!points.length || !!search.message;
+ text('searchWins',search.solutions?'找到 '+number(search.solutions)+' 处改善':'暂无改善');
+ $('searchWins').className=search.solutions?'gain':'';
+ text('searchCount',[levels[search.level],number(search.events)+' 个事件',number(search.checked)+' 处试招',number(search.tried)+' 种尝试',number(search.valid)+' 种可比'].filter(Boolean).join(' · '));
+ if(search.message || !checks.length){
+  $('searchMessage').hidden=false;
+  text('searchMessage',search.message||'未找到适合这一轮搜索的压制节点。');
+ }
+ if(!checks.length)return;
+ $('searchMain').hidden=false;
+ checks.forEach((a,i)=>{
+  const label='R'+a.round+' · F'+a.event+'　'+a.kind+(a.best!=null?'　有改善':'');
+  $('searchEvent').add(new Option(label,String(i)));
+ });
+ $('searchEvent').onchange=()=>showCheck(Number($('searchEvent').value));
+ showCheck(Math.max(0,checks.findIndex(a=>a.best!=null)));
+}
+function showCheck(i){
+ const a=checks[i],menu=$('choices'),link=$('viewWinner');
+ if(!a)return;
+ const matching=points.findIndex(p=>p.defense&&p.id===a.id);
+ $('searchEvent').value=String(i);
+ const valid=a.options.filter(o=>o.result!=null).length;
+ text('eventInfo','从 F'+a.frame+' 开始 · '+valid+'/'+a.options.length+' 种可比 · '+(a.best!=null?'有改善':valid?'未达标':'无法比较'));
+ link.hidden=a.best==null||matching<0;
+ link.onclick=()=>{if(matching>=0){reveal(matching);$('detail').scrollIntoView({block:'start'})}};
+ menu.replaceChildren();
+ const selected=a.best??Math.max(0,a.options.findIndex(o=>o.result));
+ const order=a.options.map((o,j)=>j).sort((j,k)=>Number(k===a.best)-Number(j===a.best));
+ for(const j of order){
+  const o=a.options[j],button=item('button',''),state=optionState[o.status]||'未计入';
+  button.append(item('span',o.name),item('b',j===a.best?'推荐':state,o.status==='better'?'gain':''),item('small',o.command+' · '+clockLabel(o.offset)));
+  button.dataset.index=String(j);
+  button.onclick=()=>showChoice(a,j);
+  menu.append(button);
+ }
+ if(a.options.length)showChoice(a,selected);
+ else{
+  text('searchTitle','未生成可用方案');text('searchStatus','');text('searchReason',a.reason||'');text('searchTimes','');text('presses','');
+  $('searchData').hidden=true;
+ }
+ menu.scrollTop=0;
+}
+function showChoice(a,j){
+ const o=a.options[j],before=o.original||a.original,after=o.result;
+ for(const b of $('choices').children)b.setAttribute('aria-pressed',String(Number(b.dataset.index)===j));
+ text('searchTitle',o.name+' · '+o.command);
+ text('searchStatus',(optionState[o.status]||'未计入')+(Number.isFinite(o.score)?' · '+number(o.score)+' 分':''));
+ $('searchStatus').className=o.status==='better'?'gain':o.status==='worse'?'loss':'';
+ text('searchReason',o.reason||(after?'':'本次无法核对结果。'));
+ const info=['事件 F'+a.event];
+ if(Number.isFinite(o.offset))info.push('输入 F'+(a.event+o.offset)+'（'+clockLabel(o.offset)+'）');
+ if(after&&Number.isFinite(o.length))info.push('对比 '+o.length+' 帧'+(o.length<a.length?'（提前结束）':''));
+ text('searchTimes',info.join(' · '));
+ text('presses',o.sequence?.length?(after?'输入':'计划输入')+' × 帧数  '+o.sequence.map(([w,n])=>code(w)+'×'+n).join(' → '):'');
+ $('searchData').hidden=!before||!after;
+ const rows=$('searchRows');rows.replaceChildren();
+ if(!before||!after)return;
+ for(const [key,label,direction] of [['taken','承受伤害',-1],['dealt','造成伤害',1],['pressured','受压帧数',-1],['guarded','防御硬直',0],['heat','热量消耗 (%)',-1],['barrier','屏障净耗 (%)',-1],['od_spent','消耗 OD',0],['ko','KO 情况',0]]){
+  if(before[key]==null||after[key]==null)continue;
+  const x=before[key],y=after[key],row=item('tr',''),head=item('th',label);
+  head.scope='row';
+  const value=n=>key==='od_spent'?(n?'是':'否'):typeof n==='number'?number(n):n;
+  row.append(head,item('td',value(x),direction?'':'outcome'),item('td',value(y),direction?'':'outcome'),item('td',direction||key==='guarded'?delta(y-x):'—',tint(direction*(y-x))));
+  rows.append(row);
+ }
+}
+$('otherChoices').onclick=()=>{
+ const i=matchCheck(point());
+ if(i<0)return;
+ halt();showCheck(i);$('search').open=true;$('search').scrollIntoView({block:'start'});
+ $('searchEvent').focus({preventScroll:true});
+};
+if(location.protocol==='file:'&&!report.demo&&Array.isArray(report.videos)){
+ points.forEach((p,i)=>{
+  const id='R'+p.round+'-F'+p.frame;
+  if(p.id===id && /^R[1-5]-F[0-9]{1,5}$/.test(id) && report.videos.includes(id))
+   clips.set(i,{url:(report.context_videos?.[id]?'videos-context/':'videos/')+id+'.mp4',name:id+'.mp4'});
+ });
+}
+function header(){
+ text('title',report.title);document.title=report.title+' · BBCF';
+ text('matchup',report.matchup.replace(/\s*\/\s*/, '   vs   '));text('side','复盘 P'+report.side);
+ text('bot',/^Ghost\b/i.test(report.bot)?report.bot:'Ghost · '+report.bot);
+ text('tested',number(report.tested));text('rejected',number(report.rejected));text('kept',number(points.length));
+ text('source','录像标识 '+report.replay_id);text('ownLabel','P'+report.side+' 原始');text('oppLabel','P'+(3-report.side)+' 对手');
+ const s=report.settings;
+ if(s&&[s.trials,s.threshold,s.gap,s.horizon].every(Number.isFinite)){
+  text('criteria','每点尝试 '+s.trials+' 次，每次最多 '+s.horizon+' 帧。保留改善达标次数过半、复盘价值 ≥ '+s.threshold+' 的点，同回合相距不足 '+s.gap+' 帧时优先保留高分点。');
+  if(s.adaptive)text('criteria','动态时长 · 立回 '+s.neutral+' 帧，压制最长 '+s.pressure_cap+' 帧，命中后跟到受身或恢复，最多 '+s.horizon+' 帧。每点 '+s.trials+' 次。普通点需过半达标且价值 ≥ '+s.threshold+'。同起手在过半尝试中多打至少 '+s.combo_gain+' HP，不增加热量或 OD 消耗时单独保留。');
+  if(search&&search.level!=='off')text('criteria','Ghost · '+$('criteria').textContent);
+  $('criteria').hidden=false;
+ }
+ if(report.demo){$('demo').hidden=false;text('mode','合成演示');$('mode').classList.add('demo');}
+ $('empty').hidden=points.length!==0;$('layout').hidden=points.length===0;
+}
+function centerMark(i){
+ const rounds=$('rounds'),mark=markerNodes[i];
+ if(!mark||mark.hidden||rounds.clientWidth>=rounds.scrollWidth)return;
+ const a=mark.getBoundingClientRect(),b=rounds.getBoundingClientRect();
+ if(a.left<b.left||a.right>b.right)rounds.scrollLeft+=a.left-b.left+(a.width-b.width)/2;
+}
+function layoutRails(){
+ $('rounds').classList.toggle('wide',rails.some(lane=>[...lane.children].filter(m=>!m.hidden).length>10));
+ for(const lane of rails){
+  const end=lane.clientWidth,levels=[];
+  for(const mark of lane.children){
+   if(mark.hidden)continue;
+   const x=mark.fraction*end,w=mark.offsetWidth;
+   const cx=clamp(x,w/2,end-w/2);
+   let lev=levels.findIndex(r=>r+4<=cx-w/2);
+   if(lev<0)lev=levels.length;
+   levels[lev]=cx+w/2;
+   const bottom=6+26*lev;
+   // Keep longer stems behind the labels on lower lanes.
+   mark.style.zIndex=String(points.length-lev);
+   mark.style.left=cx+'px';mark.style.bottom=bottom+'px';
+   mark.style.setProperty('--stem',(bottom+2)+'px');mark.style.setProperty('--shift',(x-cx)+'px');
+  }
+  lane.style.height=(Math.max(1,levels.length)*26+6)+'px';
+ }
+ centerMark(rank);
+}
+function oldMarkers(){
+ if(!Array.isArray(report.changes)||!report.changes.length)return;
+ $('changes').hidden=false;
+ text('changeCount',number(report.changes.length)+' 处 · 点击带下划线的帧号查看本次结果');
+ for(const change of report.changes){
+  const row=item('div',''),i=indexById.get(change.id);
+  const link=item(i==null?'span':'button',change.id,'mono');
+  if(i!=null)link.onclick=()=>reveal(i);
+  row.append(link,item('span',change.note));
+  $('changeList').append(row);
+ }
+}
+function clearFilters(all=false){
+ activeGroup='';
+ $('findPoint').value='';$('videoFilter').value='';$('similar').checked=all;
+}
+function reveal(i){
+ if(listNodes[i].hidden){
+  clearFilters(meta[i].duplicate!=null);
+  filterPoints(false);
+ }
+ selectPoint(i,true);
+}
+function filterPoints(choose=true){
+ const q=$('findPoint').value.trim().toUpperCase().replace(/[\s·-]/g,'');
+ const mode=$('videoFilter').value;
+ const exact=points.some(p=>'R'+p.round+'F'+p.frame===q);
+ const expand=!!q||mode==='recorded'||mode==='recommended';
+ $('similar').hidden=expand;
+ let visible=0,first=-1,hidden=0;
+ for(const b of $('groups').children)b.setAttribute('aria-pressed',String(b.dataset.group===activeGroup));
+ for(const [i,p] of points.entries()){
+  const m=meta[i];
+  const address='R'+p.round+'F'+p.frame;
+  const hit=!q||(/^\d+$/.test(q)?Number(q)===i+1:exact?address===q:address.includes(q));
+  const group=!activeGroup||m.group===activeGroup;
+  const matches=hit&&group&&(!mode||mode==='recorded'&&m.video||mode==='analysis'&&!m.video||mode==='recommended'&&m.recommended);
+  const hideSimilar=!expand&&!$('similar').checked&&m.duplicate!=null;
+  const keep=matches&&!hideSimilar;
+  if(matches&&hideSimilar)hidden++;
+  listNodes[i].hidden=!keep;markerNodes[i].hidden=!keep;
+  if(keep){visible++;if(first<0)first=i;}
+ }
+ text('filterStats','显示 '+visible+' / '+points.length+' 处'+(hidden?' · 已折叠 '+hidden+' 处相似标记':'')+'　全场已录 '+meta.filter(m=>m.video).length+' 处');
+ text('similarLabel',expand?'当前筛选包含相似标记':'展开相似标记');
+ $('similarControl').hidden=!meta.some(m=>m.duplicate!=null);
+ $('layout').hidden=$('rounds').hidden=!visible;
+ $('noMatch').hidden=!!visible;
+ if(!visible){
+  text('noMatchText',!q&&activeGroup==='立回'&&!meta.some(m=>m.group==='立回')?'本次没有接管起点标为立回的保留点。防守和连段等点仍可在其他分类中查看。':!q&&mode==='recorded'&&!meta.some(m=>m.video)?'这份报告还没有录制视频。请到工作台的“复盘记录 → 选点录制”选择需要的标记。':
+   '没有匹配的标记。请核对编号、回合和帧号，或调整筛选。'+(report.changes?.length?'可展开下方“旧标记去向”查看之前的点位。':''));
+  halt();
+  if(rank>=0){
+   listNodes[rank].removeAttribute('aria-current');markerNodes[rank].removeAttribute('aria-current');
+   clip.hidden=true;clip.removeAttribute('src');clip.load();rank=-1;
+  }
+  return;
+ }
+ for(const lane of rails)lane.classList.toggle('excluded',lane.children.length>0&&![...lane.children].some(b=>!b.hidden));
+ layoutRails();
+ if(choose&&(rank<0||listNodes[rank].hidden))selectPoint(first,false);
+}
+function initFilters(){
+ if(!points.length)return;
+ $('filters').hidden=false;
+ for(const group of ['',...categories]){
+  const count=meta.filter(m=>!group||m.group===group).length;
+  if(!count&&(group!=='立回'||!meta.some(m=>m.group!=='其他')))continue;
+  const b=item('button',group||'全部');
+  b.dataset.group=group;b.append(item('span',number(count)));
+  b.onclick=()=>{activeGroup=group;filterPoints()};
+  $('groups').append(b);
+ }
+ const videoCount=meta.filter(m=>m.video).length;
+ for(const [title,id] of [['全部状态',''],['已录视频 '+videoCount,'recorded'],['仅分析 '+(points.length-videoCount),'analysis'],['精选 '+recommendations.size+' 处','recommended']]){
+  if(id==='recommended'&&!recommendations.size)continue;
+  $('videoFilter').add(new Option(title,id));
+ }
+ $('findPoint').oninput=$('similar').onchange=$('videoFilter').onchange=()=>filterPoints();
+ $('findPoint').onkeydown=e=>{if(e.key==='Enter'&&rank>=0)selectPoint(rank,true)};
+ $('resetFilters').onclick=()=>{clearFilters();filterPoints()};
+ $('showAll').onclick=()=>{clearFilters(true);filterPoints()};
+ filterPoints();
+}
+function navigation(){
+ report.rounds.forEach((n,i)=>{
+  const row=item('div','','round'),lane=item('div','','rail');
+  lane.setAttribute('aria-label','第 '+(i+1)+' 回合');
+  row.append(item('strong','R'+(i+1)),lane,item('small','F'+(n-1)));
+  $('rounds').append(row);rails.push(lane);
+ });
+ points.forEach((p,i)=>{
+  const mark=item('button',idx(i),'marker');
+  mark.title='第 '+(i+1)+' 项 · '+anchor(p)+' · '+phaseLabel(i)+' · '+p.kind+' · '+videoLabel(i);
+  mark.setAttribute('aria-label',mark.title);
+  mark.fraction=p.frame/Math.max(1,report.rounds[p.round-1]-1);
+  mark.rail=rails[p.round-1];
+  mark.onclick=()=>selectPoint(i,true);
+  markerNodes.push(mark);
+  const b=item('button','','point'),mid=item('span','','wrap'),v=item('span',number(p.score),'value');
+  mid.append(item('strong',p.kind),item('small',anchor(p),'mono'),item('small',p.defense?'预设试招 · '+p.runs[p.representative].command:(p.route?'同起手增伤 '+p.better:'改善达标 '+p.improved)+'/'+p.attempts+' 次'));
+  const details=item('span','','context'),m=meta[i];
+  if(!p.defense)details.append(item('span',phaseLabel(i)));
+  details.append(item('span',videoLabel(i),videoStyle(i)));
+  if(m.duplicate!=null)details.append(item('span','与 '+idx(m.duplicate)+' 相似','similar-note'));
+  mid.append(details);
+  v.append(item('small','复盘价值'));
+  b.append(item('span',idx(i),'rank'),mid,v);b.onclick=()=>selectPoint(i,true);
+  $('queue').append(b);listNodes.push(b);
+ });
+ [...markerNodes].sort((a,b)=>a.fraction-b.fraction).forEach(mark=>mark.rail.append(mark));
+ layoutRails();
+ if('ResizeObserver' in window)new ResizeObserver(layoutRails).observe($('rounds'));
+ else window.addEventListener('resize',layoutRails);
+}
+function selectPoint(i,focus){
+ halt();
+ if(rank>=0){listNodes[rank].removeAttribute('aria-current');markerNodes[rank].removeAttribute('aria-current');}
+ rank=i; const p=point(),b=listNodes[i],list=$('queue');
+ b.setAttribute('aria-current','true');markerNodes[i].setAttribute('aria-current','true');centerMark(i);
+ const dy=b.getBoundingClientRect().top-list.getBoundingClientRect().top;
+ if(dy<0||dy+b.offsetHeight>list.clientHeight)list.scrollTop+=dy-(list.clientHeight-b.offsetHeight)/2;
+ text('ordinal','NO. '+idx(i)); text('kind',p.kind);text('anchor',anchor(p));
+ const probe=!!p.defense,entry=checks[matchCheck(p)],m=meta[i];
+ text('phaseLabel',(probe?'抗压搜索':'Ghost')+' · '+phaseLabel(i));
+ text('clipState',videoLabel(i));$('clipState').className=videoStyle(i);
+ $('jumpSimilar').hidden=m.duplicate==null;
+ if(m.duplicate!=null){
+  text('jumpSimilar','与 '+idx(m.duplicate)+' 相似 · 查看 '+points[m.duplicate].id+' ↗');
+  $('jumpSimilar').onclick=()=>reveal(m.duplicate);
+ }
+ $('rankInfo').hidden=!p.route;
+ if(p.route){
+  const scores=p.runs.map(r=>r.score).sort((a,b)=>a-b);
+  const med=(scores[Math.floor((scores.length-1)/2)]+scores[Math.floor(scores.length/2)])/2;
+  text('rankInfo','净血差每 55 HP 折算 1 分，最多计 55 分。综合改善分中位数 '+number(med)+'，按达标比例（'+p.improved+' / '+p.attempts+' 次达到 15 分）加权。连段增伤单独保留，排名仍看综合分。');
+ }
+ clip.setAttribute('aria-label','原录像与'+(probe?'试招':' Ghost ')+'的本地并排录像');
+ $('seeds').hidden=probe;$('otherChoices').hidden=!probe||!entry;
+ for(const id of ['gLabel','gColumn'])text(id,probe?'试招':'Ghost');
+ text('passInfo',probe?'此处使用预设按键试招。对手沿用录像输入，结果只适用于本次测试。':'改善分达到 15 即达标。连段额外按同起手增伤判断。对手沿用录像输入。');
+ text('swingLabel',probe?'净血差增益':'净血差增益中位数');
+ hold('score',number(p.score),'/ 100');text('passlabel',probe?'本处试招':p.route?'同起手增伤':'达标次数');
+ if(probe)hold('improved',entry?.options.length??1,'种');
+ else hold('improved',(p.route?p.better:p.improved)+' / '+p.attempts,'次');
+ hold('median',delta(p.median),'HP');$('median').className=tint(p.median);
+ $('seed').replaceChildren();
+ p.runs.forEach((r,j)=>{const opt=item('option',String(r.seed)+(j===p.representative?' · 代表':''));opt.value=j;$('seed').append(opt);});
+ selectSeed(p.representative);
+ if(focus){
+  const r=$('detail').getBoundingClientRect();
+  if(r.top<0||$('deck').getBoundingClientRect().bottom>innerHeight-12)$('detail').scrollIntoView({block:'start'});
+ }
+}
+const spanOf=r=>Math.max(r.original_length||0,r.length);
+function commands(r,i){
+ if(i>=r.length){const [a,b]=r.original_tail[i-r.length];return [a,null,b]}
+ const [a,g,b]=r.inputs[i];return [i>=r.original_length?null:a,g,b]
+}
+function showEnd(r){
+ const box=$('horizonInfo');box.replaceChildren();box.hidden=!r.original_length;
+ if(box.hidden)return;
+ for(const [name,v,n,style] of [['原局',r.original,r.original_length,'blue'],[point().defense?'试招':'Ghost',r.ghost,r.length,'teal']]){
+  const tile=item('div','',style);
+  tile.append(item('b',name+' · '+n+' F'),item('small',v.phase+' · '+v.end));
+  const bar=item('div','','bar');bar.style.width=100*n/spanOf(r)+'%';tile.append(bar);
+  if(v.scored<n)tile.append(item('small','只计至 +'+v.scored+' F'));
+  box.append(tile)
+ }
+}
+function selectSeed(j){
+ halt();runIndex=j;$('seed').value=String(j);
+ const r=run(),p=point();
+ const hp=r.original.taken-r.ghost.taken, dmg=r.ghost.dealt-r.original.dealt,ctrl=r.original.pressured-r.ghost.pressured;
+ const benefit=(a,b,x,unit)=>(x>=0?a:b)+number(Math.abs(x))+unit;
+ text('reason', (j===p.representative?'代表分支':'当前分支')+'  ·  '+benefit('少受 ','多受 ',hp,' HP')+'，'+benefit('多打 ','少打 ',dmg,' HP')+'，'+benefit('受控减少 ','受控增加 ',ctrl,' 帧')+'。'+(p.distinct<p.attempts?'共 '+p.distinct+' 种输入序列。':''));
+ text('runScore','本次改善分 '+number(r.score));
+ showEnd(r);
+ if(r.combo)text('reason','同一起手 · 含起手伤害 '+r.original.opener+' HP。原局 '+r.original.dealt+' HP，Ghost '+r.ghost.dealt+' HP，差值 '+delta(dmg)+' HP。'+(p.route?'本点按连段增伤条件单独保留。':''));
+ if(p.defense){
+  text('reason',p.reason);
+  text('runScore',r.name+' · '+r.command+' · '+clockLabel(r.offset));
+ }
+ text('turn',p.defense?'预设试招':r.combo?'同起手连段':r.turn?'符合反击判据':r.phase||'未触发反击判据');
+ $('turn').className='label'+(r.turn?' positive':'');
+ text('length',r.original_length?'原局 '+r.original_length+' F / '+(p.defense?'试招':'Ghost')+' '+r.length+' F':'共同 '+r.length+' 帧');
+ diffs=r.inputs.flatMap(([a,g],i)=>a===g||i>=r.original_length?[]:[i]);
+ text('differences',r.first==null?'窗口内输入一致':'首次不同 F'+(p.frame+r.first)+' · +'+r.first+'f');
+ $('first').disabled=r.first==null;
+ $('position').max=spanOf(r)-1;
+ text('from','F'+p.frame);text('to','F'+(p.frame+spanOf(r)-1));
+ const keys=Array.from({length:spanOf(r)},(_,i)=>commands(r,i));
+ const rects=[0,1,2,3].map(k=>keys.map(a=>k===3?Number(a[0]!=null&&a[1]!=null&&a[0]!==a[1]):a[k]));
+ ['aTrack','gTrack','bTrack','dTrack'].forEach((name,k)=>paint(name,rects[k],k===3));
+ outcomes();loadClip();showFrame(0,false);
+}
+function paint(name,words,diff){
+ const band=$(name),n=words.length;
+ band.replaceChildren();
+ for(let i=0,j;i<n;i=j){
+  for(j=i+1;j<n&&words[i]===words[j];j++){}
+  if(words[i]===null||(diff&&!words[i]))continue;
+  const block=item('span','',!diff&&(words[i]&240)?'press':'');
+  block.style.left=(i*100/n)+'%';block.style.width=((j-i)*100/n)+'%';
+  block.title='F'+(point().frame+i)+' – F'+(point().frame+j-1)+' · '+(diff?'输入不同':code(words[i]));
+  band.append(block);
+ }
+ band.onclick=event=>{const box=band.getBoundingClientRect();jump(Math.floor((event.clientX-box.left)*n/box.width));};
+}
+function outcomes(){
+ const r=run(),o=r.original,g=r.ghost,body=$('outcomes');body.replaceChildren();
+ function row(title,a,b,d=b-a,style=0){
+  const tr=item('tr','',title==='净血差'?'emph':'');
+  const head=item('th',title);head.scope='row';
+  tr.append(head,item('td',number(a)),item('td',number(b)),item('td',delta(d),tint(style*d)));
+  body.append(tr);
+ }
+ row('造成伤害',o.dealt,g.dealt,g.dealt-o.dealt,1);
+ row('承受伤害',o.taken,g.taken,g.taken-o.taken,-1);
+ row('净血差',o.dealt-o.taken,g.dealt-g.taken,r.swing,1);
+ row('受压帧数',o.pressured,g.pressured,g.pressured-o.pressured,-1);
+ row('消耗热量 (%)',o.heat,g.heat);
+ if(Number.isFinite(o.barrier)&&Number.isFinite(g.barrier))row('屏障净耗 (%)',o.barrier,g.barrier);
+ function status(title,key,format){
+  if(!(key in o && key in g))return;
+  const tr=item('tr',''),head=item('th',title);head.scope='row';
+  tr.append(head,item('td',format(o[key]),'outcome'),item('td',format(g[key]),'outcome'),item('td','—'));
+  body.append(tr);
+ }
+ const relative=x=>x===null?'—':'+'+x+'f';
+ if(r.original_length){
+  row('演示帧数',r.original_length,r.length);
+  row('结算帧数',o.scored,g.scored);
+  status('演示终点','end',x=>x);
+  if(r.combo)row('连击计数峰值',o.hits,g.hits)
+ }
+ status('对手首次受击或损血','first_hit',relative);
+ status('己方首次受击或损血','first_taken',relative);
+ status('消耗 OD','od_spent',v=>v?'是':'否');
+ status('KO 情况','ko',v=>v||'—');
+ const labels={hp:'净血差',control:'受压时间',counter:'反击',heat:'热量',od:'OD',ko:'KO',escape:'抗压改善',barrier:'屏障'};
+ const parts=Object.entries(labels).filter(([key])=>Number.isFinite(r.parts?.[key]))
+             .map(([key,label])=>label+' '+delta(r.parts[key]));
+ $('parts').hidden=!parts.length;
+ text('parts',parts.length?'改善分构成（封顶及 KO 修正前） · '+parts.join(' · '):'');
+}
+function showFrame(i,seek=true){
+ const r=run();frame=clamp(i,0,spanOf(r)-1);
+ const [a,g,b]=commands(r,frame);
+ a==null?text('aNow','结束'):setCommand('aNow',a);g==null?text('gNow','结束'):setCommand('gNow',g);setCommand('bNow',b);
+ text('frame','F'+(point().frame+frame));text('offset','+'+frame+'f');
+ text('diffNow',a==null||g==null?'—':a===g?'相同':'不同');
+ $('deck').style.setProperty('--cursor',(frame+.5)*100/spanOf(r)+'%');
+ $('position').value=frame;$('position').setAttribute('aria-valuetext','第 '+(point().frame+frame)+' 帧');
+ $('prev').disabled=frame===0;$('next').disabled=frame===spanOf(r)-1;
+ $('diffNext').disabled=!diffs.some(k=>k>frame);
+ $('play').disabled=spanOf(r)===1;
+ if(seek&&syncable())clip.currentTime=Math.max(0,frame+(videoTiming()?.shift||0))/60;
+}
+function halt(){
+ if(timer)cancelAnimationFrame(timer);
+ timer=0;text('play','播放按键');
+ clip.pause();
+}
+function jump(i){halt();showFrame(i);}
+function play(){
+ if(timer){halt();return;}
+ halt();
+ const start=performance.now(),at=frame===spanOf(run())-1?0:frame;
+ const fps=Number($('speed').value);text('play','暂停按键');
+ function tick(now){
+  const n=at+Math.max(0,Math.floor((now-start)*fps/1000));
+  if(n!==frame)showFrame(n);
+  if(n>=spanOf(run())-1){halt();return;}
+  timer=requestAnimationFrame(tick);
+ }
+ timer=requestAnimationFrame(tick);
+}
+$('play').onclick=play;
+$('speed').onchange=()=>{if(timer){halt();play();}};
+$('seed').onchange=()=>selectSeed(Number($('seed').value));
+$('prev').onclick=()=>jump(frame-1);$('next').onclick=()=>jump(frame+1);
+$('position').oninput=()=>jump(Number($('position').value));
+$('reset').onclick=()=>jump(0);$('first').onclick=()=>jump(run().first??0);
+$('diffNext').onclick=()=>jump(diffs.find(v=>v>frame)??frame);
+document.addEventListener('keydown',e=>{
+ if(rank<0||e.altKey||e.metaKey||e.ctrlKey||e.target.closest?.('#search')||['INPUT','SELECT','VIDEO'].includes(e.target.tagName))return;
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();jump(frame+(e.key==='ArrowRight'?1:-1)*(e.shiftKey?5:1));}
+});
+function loadClip(){
+ const p=point(),representative=runIndex===p.representative;
+ const asset=representative?clips.get(rank):null;
+ const hint=$('recordHint');
+ hint.hidden=!!asset||report.demo;
+ if(!hint.hidden){
+  if(!representative)hint.textContent='视频仅对应代表种子。切回代表种子可查看录制状态。';
+  else if(meta[rank].video)hint.textContent='本点已录制。请从工作台打开报告，或在下方选择 '+p.id+'.mp4。';
+  else hint.replaceChildren(item('b',p.id),document.createTextNode(' 已通过分析校验，尚未录制。在工作台“复盘记录 → 选点录制”中勾选此编号即可补录。'));
+ }
+ clip.pause();clip.removeAttribute('src');clip.load();clip.hidden=!asset;
+ $('choose').hidden=!representative;$('rep').hidden=representative;$('remove').hidden=!asset;
+ if(!representative){text('clipNote','双画面视频对应本点的代表种子。切回代表种子后可选择或查看本地视频。');return;}
+ if(!asset){text('clipNote','建议选择 '+p.id+'.mp4。按 60 帧/秒同步，只在本机读取。');return;}
+ const timing=videoTiming();
+ text('clipNote',timing?asset.name+' · 分歧前 '+timing.branch+' 帧，原局与分支各续播 '+(timing.ends[0]-timing.core_ends[0])+' / '+(timing.ends[1]-timing.core_ends[1])+' 帧。续播采用原录像输入，不计分。':asset.name+(p.defense?' · 本段对照原局和预设试招。':' · 仅绑定本点的代表种子。'));
+ clip.src=asset.url;
+}
+$('rep').onclick=()=>selectSeed(point().representative);
+$('file').onchange=e=>{
+ const file=e.target.files[0];e.target.value='';
+ if(!file||runIndex!==point().representative)return;
+ if(!/\.mp4$/i.test(file.name)){text('clipNote','请选择本地 MP4 文件。');return;}
+ const old=clips.get(rank);
+ if(old)URL.revokeObjectURL(old.url);
+ clips.set(rank,{url:URL.createObjectURL(file),name:file.name});halt();loadClip();
+};
+$('remove').onclick=()=>{
+ const old=clips.get(rank);if(old)URL.revokeObjectURL(old.url);
+ clips.delete(rank);halt();loadClip();
+};
+function videoTiming(){
+ return point()&&runIndex===point().representative?report.context_videos?.[point().id]:null;
+}
+function syncable(){
+ return !clip.hidden && clip.readyState>=1 && Math.abs(clip.duration*60-(videoTiming()?.frames??spanOf(run())))<.5;
+}
+clip.onloadedmetadata=()=>{
+ if(clip.hidden)return;
+ if(syncable()){if(videoTiming())syncVideo();else showFrame(frame);}
+ else text('clipNote','片段时长与当前窗口不符，已停用按键同步。请核对 '+point().id+'.mp4 的起点及帧数。');
+};
+clip.onerror=()=>{
+ if(clip.hidden||rank<0)return;
+ text('clipNote','无法打开视频，请检查本机文件或手选 '+point().id+'.mp4。');
+ $('recordHint').hidden=false;text('recordHint',$('clipNote').textContent);
+};
+let mediaTimer=0;
+clip.onplay=()=>{
+ if(timer){cancelAnimationFrame(timer);timer=0;text('play','播放按键');}
+ if(mediaTimer)cancelAnimationFrame(mediaTimer);
+ const follow=()=>{
+  if(clip.paused||clip.hidden){mediaTimer=0;return;}
+  syncVideo();mediaTimer=requestAnimationFrame(follow);
+ };
+ mediaTimer=requestAnimationFrame(follow);
+};
+function syncVideo(){
+ if(syncable()&&!timer){
+  const relative=Math.floor(clip.currentTime*60+0.0001)-(videoTiming()?.shift||0);
+  if(relative<0||relative>=spanOf(run())){
+   showFrame(relative,false);
+   text('offset',relative<0?'原局铺垫':'结算后续播');
+   text('frame','F'+(point().frame+relative));
+   for(const id of ['aNow','gNow','bNow','diffNow'])text(id,'—');
+  }else if(relative!==frame||!$('offset').textContent.startsWith('+'))showFrame(relative,false);
+ }
+}
+clip.ontimeupdate=syncVideo;clip.onseeked=syncVideo;
+window.addEventListener('pagehide',e=>{if(!e.persisted)for(const asset of clips.values())URL.revokeObjectURL(asset.url);});
+header();navigation();searchInit();oldMarkers();initFilters();
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+/nologo /std:c++14 /MT /O2 /EHsc /utf-8 /GS /W3 /wd4828 /sdl /Z7
+/DWIN32 /DNDEBUG /D_WINDOWS /D_USRDLL /DBBCF_IM_EXPORTS /D_CRT_SECURE_NO_WARNINGS /DUNICODE /D_UNICODE
+/Isrc /Idepends/winhttpclient/Include /Idepends/imgui /Idepends/miniaudio /Idepends/miniz /Idepends/detour /Idepends/directx_sdk/Include /Idepends/steam_api/public/steam

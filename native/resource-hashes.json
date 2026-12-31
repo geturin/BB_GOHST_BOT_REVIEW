@@ -1,0 +1,16 @@
+{
+  "Localization.csv": "72a23a57be651cfaa024f16320b706324a37847aebd7fdec0c1dba904e27bea9",
+  "Logo_Oceanya.png": "f74c27ec51374ed18c30f411c4ac1c618ae17c653c978bc1f2c663c19c5e5009",
+  "Logo_Laboratories.png": "9144ae57e98769b747c19d1033262e5efc697db53487be8ef3fec20eab0979be",
+  "Logo_O_Centered.png": "cc11bbaf02172ea3ddbbc91bf79c57b1c7f80d8ff339df323533a09bb3bf8376",
+  "ReplayDb_Logo.png": "45f5bc81897577ca40aa9beaa53007fd5092f869636f6c4fdde6348b3bcebffc",
+  "settings.ini": "1ff52e4cc19d72671e34d4d04f3ecadf92412ef94adbd729a9b366168c948608",
+  "palettes.ini": "ef6555f22850fae4e2d4aacfb94b3758b4a4fb0689b18fcee92fcdc3826c5177",
+  "effect_palette_map": "3b72498123e2f7ff3ec8f50bb648ef60760d463e8d9fce07146d781adb477e77",
+  "replayai_train.py": "6778dca440803ec4739fd124e25a65f44a06b797e7aa8bc89649687a617dd3bf",
+  "replayai_eval.py": "f789b4d5fd85be8d8d662379ae5711f294d5f41739267137ccbbbd86052b87aa",
+  "replayai_scorecard.py": "fa80242ae373e830bca8f5d9f808bb793c93d74d281cff45aae09e053269ce96",
+  "replayai_routes.py": "59d27161e20dede38a70a79d846b584bca451c4dd7484de22e441b60f42798db",
+  "replayai_pickscore.py": "72c0997a8ef3d154c24b7ca9d70edd45c4054177d35e5199cb45b55ee29b6b2e",
+  "replayai_stepedges.py": "ba0f015103053c09bc0f7323f52e436ceb667ebda7d8973c19c15f7e5f59ac7d"
+}

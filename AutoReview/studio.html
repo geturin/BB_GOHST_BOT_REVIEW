@@ -1,0 +1,1082 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><title>复盘工作台 · BBCF</title>
+<style>
+:root{--paper:#f8f6ef;--ink:#211f1b;--sub:#625e56;--faint:#e9e6db;--line:#c9c5ba;--red:#bd291a;--light:#f9e7dc;--num:Arial,Helvetica,sans-serif;--mono:"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}html{font:16px/1.52 Arial,"Microsoft YaHei UI","Noto Sans CJK SC",sans-serif;color:var(--ink);background:var(--paper);-webkit-text-size-adjust:100%}
+body,h1,h2,h3,p,pre{margin:0}body{min-height:100vh}
+main{margin:auto;width:min(1230px,90vw);padding-bottom:24px}
+button,select,input{font:inherit;color:inherit}button,select{cursor:pointer}button,select,.press{border:1px solid var(--ink);background:none;border-radius:3px;padding:10px 16px;line-height:1.38;font-weight:650;transition:background .17s,color .17s,border-color .17s}
+button:enabled:hover,.press:hover{color:var(--paper);background:var(--ink)}
+button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #005ead;outline-offset:4px}
+button:disabled{cursor:default;color:#6b665d;background:#e5e1d6;border-color:#c1bdaf}
+[hidden]{display:none!important}small,.note,.muted{color:var(--sub);font-size:14px;font-weight:400}small{font-size:13px}
+strong,b,.num{font-variant-numeric:tabular-nums}label{cursor:pointer}svg{vertical-align:middle;flex-shrink:0}
+.row,.line,header,.tabs,.logo,.eyebrow,.foot,.side,.action,.filebox{display:flex;align-items:center;gap:13px;min-width:0}
+.line,.foot,header,.action,.filebox{justify-content:space-between}.row,.line,.foot{flex-wrap:wrap}
+header{min-height:78px;border-bottom:2px solid var(--ink);gap:30px}
+.logo{gap:10px;font:1000 italic 26px/.94 var(--num);letter-spacing:-1.5px}
+.logo span{display:block;white-space:nowrap}.logo small{display:block;font:700 11px/1.25 var(--mono);letter-spacing:1.2px;margin-top:5px;color:var(--ink)}
+.tabs{gap:31px;align-self:stretch;margin-right:auto;margin-left:30px}
+.tabs button,.link,.settings{border:none;font-weight:650;font-size:15px;padding:7px 0;border-radius:0}
+.tabs button{height:100%;border-bottom:4px solid transparent;padding:11px 0 6px}
+.tabs button:enabled:hover,.link:enabled:hover,.settings:enabled:hover{color:var(--red);background:transparent}
+.tabs button[aria-current=true]{color:var(--red);border-bottom-color:var(--red)}
+.settings{display:inline-flex;gap:8px;align-items:center}.settings[aria-current=true],.link,.red{color:var(--red)}
+.link{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.settings svg{width:19px}.mast{display:grid;grid-template-columns:1.18fr 1fr;align-items:center;position:relative;border-bottom:2px solid var(--ink);min-height:202px}
+.heading{padding:26px 0;z-index:2}.eyebrow,.latin{font:700 13px/1.24 var(--mono);letter-spacing:.08em;color:var(--red)}
+.eyebrow:before{content:'';display:block;background:repeating-linear-gradient(112deg,var(--red) 0 3px,transparent 3px 6px);width:36px;height:13px}
+h1{font-size:clamp(41px,4.7vw,68px);line-height:1.1;letter-spacing:-.06em;font-weight:950;margin:13px 0 12px}
+.heroDesc{font-size:16px;line-height:1.6;color:var(--sub);max-width:37em}
+.art{position:absolute;right:0;bottom:0;top:0;width:46%;background:url("data:image/webp;base64,/*IMAGE*/") no-repeat right 51% / 99% auto;mix-blend-mode:multiply;pointer-events:none}
+h2{font-weight:850;letter-spacing:-.02em;font-size:22px}h3{font-size:17px}b,button,small,span,p,pre{overflow-wrap:anywhere}
+.section-head{margin:0 0 18px}.section-head>p{margin-top:6px}
+.cols{display:grid;grid-template-columns:minmax(0,1.52fr) minmax(330px,1fr);gap:4.2%;padding:27px 0 35px}
+.cols>section+section{border-left:1px solid var(--line);padding-left:10%}
+.cols>section{min-width:0}.filebox{background:#efede5;padding:17px 19px;min-height:88px;border:1px dashed #918b80;gap:19px}
+.filebox svg{color:var(--red);width:30px}.filebox .row{flex-wrap:nowrap}.filebox>div>div{min-width:0}
+.filebox b{display:block;font-size:16px;font-weight:750}.filebox small{display:block;margin-top:3px}
+.filebox button{white-space:nowrap;font-size:14px;background:var(--paper);padding:10px 13px}
+.filebox.ready{border:0;border-left:4px solid var(--red)}
+.field{margin-top:22px}.field>label,.field>.caption,.caption{display:block;font-size:14px;font-weight:750;margin-bottom:9px}
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.side{gap:14px;text-align:left;justify-content:start;padding:15px 17px;position:relative;min-height:73px;border-color:#989284}
+.side em{font:italic 1000 26px/1 var(--num);letter-spacing:-.055em}
+.side span{display:block;font-size:18px;font-weight:800}
+.side[aria-pressed=true],.opt[aria-pressed=true]{background:var(--light);color:var(--red);border:1.5px solid var(--red);box-shadow:inset 0 0 0 .5px var(--red)}
+.side[aria-pressed=true]:after{content:'✓';font-size:18px;margin-left:auto}
+.side[aria-pressed=true]:enabled:hover,.opt[aria-pressed=true]:enabled:hover{background:#f5d8ca;color:var(--red)}
+.option{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.opt{text-align:left;padding:15px 12px;border-color:#989284}
+.opt small{display:block;font:14px/1.5 var(--mono);margin-top:5px;letter-spacing:-.025em;color:inherit}
+.opt b{margin-right:5px}.opt:before{content:'';display:inline-block;height:10px;width:10px;border-radius:50%;border:1px solid currentColor;margin-right:8px}
+.opt[aria-pressed=true]:before{background:var(--red);box-shadow:inset 0 0 0 2px var(--light)}
+select{width:100%;max-width:100%;border-color:#817c72;padding:13px 10px;background:var(--paper);font-size:16px}
+select:disabled{opacity:1;background:#efede5;border-color:#b9b3a8;color:#605d56}
+.subline{margin-top:9px;font-size:14px;color:var(--sub)}.subline .link{padding:0}
+.action{display:flex;padding:17px 0;margin-top:14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.action small{display:block;margin-top:4px;line-height:1.5}.switch{appearance:none;cursor:pointer;margin:0;flex:0 0 44px;border:1px solid var(--sub);width:44px;height:25px;border-radius:15px;position:relative;background:#dad7cb}
+.switch:after{content:'';width:17px;height:17px;position:absolute;border-radius:50%;top:3px;left:4px;background:var(--ink);transition:transform .18s}
+.switch:checked{background:var(--red);border-color:var(--red)}.switch:checked:after{background:white;transform:translateX(17px)}
+.cta{padding:15px 18px;display:flex;align-items:center;justify-content:space-between;width:100%;font-size:17px;font-weight:800;background:var(--red);border-color:var(--red);color:white;margin:19px 0 12px}
+.cta span:last-child{font:26px/1 var(--num)}.cta:enabled:hover{background:#982216;border-color:#982216}
+.wide{padding:25px 0}.wide .line{padding:14px 0;border-bottom:1px solid var(--line)}.break{word-break:break-all;font:14px/1.6 var(--mono);color:var(--sub);margin:7px 0}
+.foot{border-top:2px solid var(--ink);padding:15px 0}.foot .row{gap:20px}.foot button{font-size:14px;color:var(--ink);font-weight:500}
+.flag{border-left:4px solid var(--red);padding:12px 15px;background:var(--light);margin:18px 0;font-size:14px}
+.notice{border-top:2px solid var(--ink);margin-top:22px;padding:15px 0}.notice pre{font:14px/1.65 var(--mono);white-space:pre-wrap;max-height:15em;overflow:auto;color:var(--sub)}
+progress{accent-color:var(--red);width:100%;height:9px}
+#log>summary,.note summary{cursor:pointer;font-size:14px}.notice h3{margin-bottom:8px}
+.entry{display:grid;grid-template-columns:2fr 1fr auto;gap:17px;padding:16px 0;border-bottom:1px solid var(--line);align-items:center}
+.entry small{display:block;margin-top:3px}.entry .row{gap:9px;justify-content:flex-end}.entry>div{min-width:0;overflow-wrap:anywhere}.entry .resume{background:var(--red);border-color:var(--red);color:#fff}.entry .resume:enabled:hover{background:var(--ink);border-color:var(--ink)}.entry button{font-size:14px;padding:9px 12px}
+#workbox{padding-top:26px}#workbox .cols{padding-top:0}
+#intro{padding:26px 0 32px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,1fr);gap:6%}
+#intro p{margin-top:10px}#intro .cta{margin-top:0}.checkrow{display:flex;align-items:flex-start;gap:9px;margin-top:19px;font-size:14px}.checkrow input{flex:none;width:18px;height:18px;accent-color:var(--red)}
+#err{color:#872016;font-weight:600}.row .spacer{flex:1}.step{padding:14px 0;border-bottom:1px solid var(--line)}
+@media(max-width:980px){.tabs{gap:20px;margin-left:0}main{width:93vw}.cols{gap:3%;grid-template-columns:minmax(0,1.3fr) minmax(280px,1fr)}.cols>section+section{padding-left:7%}.side{gap:10px;padding:13px 10px}.side span{font-size:16px}.filebox{gap:9px;padding:14px}.filebox svg{display:none}.opt{padding:13px 8px}.art{width:44%;background-size:115% auto}.heroDesc{font-size:15px}.logo{font-size:22px}}
+@media(max-width:768px){header{flex-wrap:wrap;gap:7px;min-height:0;padding-top:15px}.tabs{order:3;width:100%;gap:25px;min-height:49px}.tabs button{font-size:15px}.logo small{font-size:10px}.settings{font-size:14px}.cols,#intro{display:block;padding:22px 0}.cols>section+section{border-left:0;padding:22px 0 0;margin-top:24px;border-top:1px solid var(--ink)}#intro>div+div{margin-top:20px}.mast{min-height:143px;grid-template-columns:61% 39%}.heading{padding:19px 0}.eyebrow{font-size:11px;gap:6px}.eyebrow:before{width:15px;height:10px}.art{width:40%;background-size:145% auto;background-position:48% center}.heroDesc{font-size:14px}.entry{grid-template-columns:1.4fr 1fr}.entry .row{grid-column:1/-1}.foot{gap:4px}.opt{padding:13px 15px}.section-head{margin-bottom:12px}.field{margin-top:19px}}
+@media(max-width:500px){main{width:calc(100% - 36px)}h1{font-size:34px;margin:10px 0 7px}.mast{min-height:130px;grid-template-columns:66% 34%}.art{width:36%;background-size:auto 111%;background-position:49% center}.heroDesc{font-size:13px}.eyebrow{font-size:10px}.tabs{justify-content:space-between;gap:0}.logo{font-size:21px}h2{font-size:20px}.entry{gap:10px}.side{min-height:61px;gap:8px}.side em{font-size:21px}.side span{font-size:15px}.filebox{min-height:73px;padding:13px 10px}.filebox button{padding:9px 8px;font-size:13px}.filebox b{font-size:15px}.section-head h2{font-size:20px}.action{padding:13px 0}.heading{padding:17px 0}.subline{gap:6px}.foot{padding:10px 0}.foot .row{gap:13px}}
+@media(max-width:360px){main{width:calc(100% - 24px)}.side{gap:6px;flex-wrap:wrap;align-content:center;justify-content:space-between}.side:after{display:none}.opt{padding:12px 9px}.opt small{font-size:13px}.tabs button,.settings{font-size:14px}.heroDesc{font-size:13px}.art{width:35%}.eyebrow{font-size:10px}h1{font-size:30px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.filters{display:grid;grid-template-columns:1fr 1fr 1.7fr auto;gap:16px;align-items:end;padding:27px 0 24px;border-bottom:1px solid var(--ink)}
+.filters input,.quantity input{font:inherit;background:var(--paper);border:1px solid #817c72;border-radius:3px;padding:10px;width:100%;min-width:0;box-sizing:border-box}
+.filters>div{min-width:0}.filters select,.filters input,.filters button{height:50px}
+.filters input:focus-visible,.quantity input:focus-visible{outline:3px solid #005ead;outline-offset:3px}
+#dbfind{background:var(--ink);color:var(--paper);padding:10px 25px}#dbfind:hover{background:var(--red)}
+#dbfind:disabled{background:var(--sub)}.quantity{margin:18px 0 12px;font-size:15px;font-weight:bold}.quantity input{width:112px;text-align:right}
+#dbrows{max-height:552px;overflow-y:auto;overscroll-behavior:contain}.person{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto auto;width:100%;text-align:left;border:none;border-radius:0;border-bottom:1px solid var(--line);padding:13px 14px;gap:18px}
+.person[aria-pressed=true]{background:var(--light);box-shadow:inset 4px 0 var(--red);color:var(--red)}
+.person:enabled:hover{background:var(--faint);color:var(--ink)}.person:focus-visible{outline-offset:-4px}
+.person small,.person b{display:block}.person small{margin-top:3px}.person>div:nth-child(2){text-align:right;font-size:14px}
+.person>span{font-weight:500;font-size:14px}.target{background:#eeeae0;border-left:3px solid var(--red);padding:16px 18px}.target b{font-size:20px;line-height:1.3}.target p{margin-top:3px}
+.pager{margin:18px 0 0;font:14px/1.4 var(--num)}.pager button{padding:8px 12px}
+#dbsaved h3{border-bottom:1.5px solid var(--ink);margin-top:26px;padding:9px 0}
+#dbsaved .step{padding:10px 0}#dbsaved .step small{display:block}.batchname{font-size:15px}.batchlinks{gap:20px}.batchlinks button{font-size:14px}
+#noticeUpdate{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}#noticeUpdate span{flex:1 1 290px}#upgrade{background:var(--red);color:white;border:none}
+#trainbox .dbcall{margin:0 0 20px;padding:12px 14px;border:1px solid var(--red);color:var(--red);display:flex;justify-content:space-between;width:100%;gap:10px;font-weight:bold;text-align:left}
+#trainbox .dbcall:hover{color:white;background:var(--red)}
+@media(max-width:1000px){.tabs{gap:17px}.filters{grid-template-columns:1fr 1fr}.filters button{width:100%}}
+@media(max-width:870px){header{flex-wrap:wrap;gap:7px;min-height:0;padding-top:15px}.tabs{order:3;width:100%;gap:26px;min-height:49px}.settings{margin-left:auto}}
+@media(max-width:560px){.filters{gap:13px 10px}.filters>div:nth-child(3),.filters button{grid-column:1/-1}.filters select{padding:10px 5px}.person{gap:10px;padding:10px}.person>span{font-size:13px}.person small{font-size:12px}.tabs{justify-content:space-between;gap:5px}.tabs button{font-size:14px}.pager button{padding:7px 8px}}
+@media(max-width:365px){.tabs button{font-size:13px}.person{column-gap:8px}.person>span{display:none}.person{grid-template-columns:minmax(0,1fr) auto}}
+#picks{margin:24px 0 28px}#cut{grid-template-columns:1.5fr 1fr 1fr 1fr auto;padding:20px 0}
+#cut input[type=date]{font:15px var(--num)}#narrow,#trainset{background:var(--ink);color:var(--paper)}
+#selectedGet,#loadgame{background:var(--red);color:white;border-color:var(--red);min-width:160px}
+#narrow:hover,#loadgame:hover,#selectedGet:hover,#trainset:hover{background:#921c11}
+#selectedGet:disabled,#loadgame:disabled,#trainset:disabled,#narrow:disabled{background:var(--faint);color:var(--sub);border-color:var(--line)}
+.picktools{padding:13px 0;font-size:15px}.picktools label{font-weight:bold;gap:7px}
+#picks input[type=checkbox]{width:19px;height:19px;accent-color:var(--red);cursor:pointer;margin:0}
+#matchlist{max-height:472px;overflow-y:auto;overscroll-behavior:contain;border-top:1.5px solid var(--ink)}
+.replayrow{display:grid;align-items:center;grid-template-columns:25px 1.3fr 2.6fr 2.6fr 70px 90px;gap:15px;padding:11px 15px 11px 10px;border-bottom:1px solid var(--line);font-size:15px}
+.replayrow:hover{background:var(--faint)}.replayrow:has(input:checked){background:var(--light);box-shadow:inset 3px 0 var(--red)}
+.replayrow small{display:block}.replayrow .won{color:var(--red)}.replayrow .duration{text-align:right;font-family:var(--mono)}.replayrow .when,.winner{font-variant-numeric:tabular-nums}
+#dirty{margin-bottom:12px;color:var(--red)}#localgames{margin:19px 0}#localgames b{font-size:17px}.localrow{display:flex;gap:12px;margin-top:12px;align-items:center}.localrow select{min-width:0;flex:auto}.localrow button{flex:none}
+#btnmatches{margin-top:17px}#dbget{font-size:15px;min-height:46px;background:transparent;color:var(--ink);border:1px solid var(--ink)}#dbget:enabled:hover{background:var(--ink);color:white}#dbget:disabled{color:var(--sub);border-color:var(--line)}
+@media(max-width:1000px){#cut{grid-template-columns:1fr 1fr}#cut>div{grid-column:auto}#cut button{grid-column:1/-1}.replayrow{grid-template-columns:23px 110px 1fr 1fr 50px 72px;gap:8px}.localrow{flex-wrap:wrap}.localrow select{width:100%}}
+@media(max-width:650px){.replayrow{grid-template-columns:21px 1fr 1fr 44px;gap:5px 9px;padding:9px;font-size:14px}.replayrow input{grid-row:1/3}.replayrow .when{grid-row:1;grid-column:2/4}.replayrow .when small{display:inline;margin-left:7px}.replayrow .duration{grid-column:4;grid-row:1;font-size:12px}.duration small{display:none}.replayrow .winner{grid-column:4;grid-row:2}.replayrow .p1,.replayrow .p2{grid-row:2;overflow-wrap:anywhere}.replayrow small{font-size:12px}#selectedGet{width:100%}#cut{gap:10px}#cut input[type=date]{font-size:13px;padding:7px}.picktools .row{gap:10px}.localrow button{width:100%}}
+.cutoffs{padding:16px 0;border-bottom:1px solid var(--line);gap:12px}.cutoffs select{width:148px;padding:9px}.cutoffs label{font-size:14px;font-weight:bold}.cutoffs p{margin-top:5px}.cutoffs b{font-size:17px}
+#dbrows .person:disabled{color:#625e56;background:transparent}#dbrows .person:disabled span{color:#625e56}
+#clearReplay{margin-left:auto}.cta:disabled{cursor:default}
+.depth{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.depth .line{gap:4px 12px;margin-bottom:9px;font-size:15px}
+#defenseBudget{font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}
+#depths{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#depths button{font-size:15px;padding:9px 4px;border-color:#989284}
+#depths [aria-pressed=true]{background:var(--light);border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red);color:var(--red)}
+#depths [aria-pressed=true]:enabled:hover{background:#f5d8ca}
+#depths :disabled{opacity:.72}
+#scopeRow{margin-top:12px;gap:7px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#scopeRow button{padding:9px 2px;font-size:14px;border-color:#989284}
+#scopeRow button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#scopeRow button:disabled{opacity:.72}
+.entry{grid-template-columns:minmax(160px,1fr) minmax(178px,1fr) minmax(240px,2.4fr)}
+.entry button{padding:9px 11px}
+#clipPanel{scroll-margin-top:14px}
+#clipPanel .line{gap:6px 14px}
+#clipHead{margin:5px 0 16px}
+#clipHead h2{font-size:26px}
+#clipHead p{margin-top:2px}
+#clipPrevious{border-left:3px solid var(--red);padding:10px 13px;background:#eeebe2;margin-bottom:18px}
+#clipPrevious summary{cursor:pointer;font-weight:700;font-size:15px}
+#clipChanges{max-height:200px;overflow:auto;padding-top:5px}
+#clipChanges p{font-size:14px;padding:6px 0;border-top:1px solid var(--line)}
+#clipChanges b{display:inline-block;min-width:98px;font-family:var(--mono)}
+.clipGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(262px,26%);gap:3%;margin-top:16px}
+.clipGrid>*{min-width:0}
+#clipFilters{display:grid;grid-template-columns:minmax(0,1fr) 23% 23%;gap:10px}
+#clipFilters select,#clipFilters input{min-width:0;height:43px;padding:9px;font-size:15px;border:1px solid #817c72;border-radius:3px;background:var(--paper)}
+#clipFilters select{padding-right:0}
+#clipTools{padding:10px 0;border-bottom:2px solid var(--ink)}
+#clipTools button,#clipPanel .link{font-size:14px;padding:4px 0}
+#clipRows{max-height:clamp(288px,50vh,540px);overflow:auto;overscroll-behavior:contain;border-bottom:1px solid var(--ink)}
+.clipRow{display:grid;grid-template-columns:19px 38px 96px minmax(0,1fr) 61px 62px;align-items:center;padding:11px 10px;gap:12px;border-bottom:1px solid var(--line);font-size:15px}
+.clipRow:last-child{border:none}
+.clipRow:hover{background:var(--faint)}
+.clipRow:has(input:checked){background:var(--light);box-shadow:inset 3px 0 var(--red)}
+.clipRow:has(input:disabled){cursor:default}
+.clipRow input{width:18px;height:18px;accent-color:var(--red);cursor:pointer;margin:0}
+.clipRow input:disabled{cursor:default}
+.clipRank,.clipId,.clipScore{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.clipRank,.clipStatus{color:var(--sub);font-size:14px}
+.clipId{font-weight:750}
+.clipKind small,.clipId small{display:block;margin-top:2px}
+.clipKind small,.clipId small,.clipScore small{font-family:Arial,"Microsoft YaHei UI",sans-serif}
+.clipScore,.clipStatus{text-align:right;white-space:nowrap}
+.clipStatus.done{color:#006657;font-weight:700}
+.clipStatus.short{color:#8c4c02;font-weight:700}
+#clipLegacy{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+#clipLegacy p{margin-top:7px}
+#clipRedo{width:100%}
+.clipOptions{padding-left:10%;border-left:1px solid var(--line)}
+.clipOptions button{font-size:14px;padding:9px 12px}
+.clipOptions .row{gap:8px;margin:12px 0}
+.clipOptions .row button{flex:1;padding:10px 3px;white-space:nowrap}
+#clipOptionsTools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.clipOptions .cta{font-size:16px;padding:12px 14px;margin:13px 0}
+#clipPanel .clipTotal{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+#clipPanel .clipTotal b{font:850 30px/1 var(--num);letter-spacing:-.04em}
+#clipEstimate,#clipBalance{margin-top:8px}
+#clipBalance{font-size:14px}
+@media(max-width:1020px){
+ .clipGrid{display:block}
+ .clipOptions{padding:14px 0 0;border-left:none;display:grid;grid-template-columns:1.3fr 1fr;gap:6px 28px}
+ .clipOptions>p{grid-column:1/-1}
+ #clipPanel .clipTotal{border-top:0;padding-top:0;margin:0}
+}
+@media(max-width:768px){
+ .entry{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+ .entry .row{justify-content:start}
+ .entry .row button{padding:8px}
+ .clipRow{padding:9px;gap:8px;font-size:14px}
+ .clipOptions{gap:8px 18px}
+}
+@media(max-width:610px){
+ #clipHead h2{font-size:22px}
+ #clipFilters{grid-template-columns:1fr 1fr}
+ #clipFind{grid-column:1/-1}
+ #clipRows{max-height:42vh;min-height:140px}
+ .clipRow{grid-template-columns:21px 34px minmax(0,1fr) auto;gap:4px 7px;padding:10px 8px}
+ .clipRow input{grid-row:1/3}
+ .clipRank,.clipStatus{font-size:13px}
+ .clipId small{display:inline;margin-left:6px}
+ .clipKind{grid-row:2;grid-column:2/4}
+ .clipKind small{display:inline;margin-left:6px}
+ .clipOptions{display:block}
+ #clipPanel .clipTotal{padding-top:12px}
+ .clipOptions .row{margin:6px 0}
+ .clipOptions .cta{margin:10px 0}
+ #clipEstimate,#clipBalance{font-size:13px}
+ .clipOptions .row button{padding:8px 5px}
+}
+@media(max-width:415px){
+ .entry{grid-template-columns:1fr 1.15fr}
+ .entry>div:nth-child(2) b{font-size:14px}
+ .entry small{font-size:12px}
+}
+#intro>div,#setupbox button{min-width:0;max-width:100%}
+#firstIsolate,#isolate,#firstBackup{width:100%}
+#firstBackup,#firstCurrent{margin-top:9px;width:100%}
+#backup.alternative:enabled{border-color:var(--ink);background:none;color:var(--ink)}
+#backup.alternative:enabled:hover{background:var(--ink);color:var(--paper)}
+#firstIsolate,#introSetup{margin-top:9px}
+#modeLabel{color:var(--red);font-size:14px}
+#installstatus{display:block;font-size:16px;line-height:1.6}
+.gamePaths{margin:16px 0;padding:13px 16px;background:#eeebe2;border-left:3px solid var(--ink)}
+.gamePaths b{font-size:14px}
+.gamePaths .break{margin:2px 0 0;line-height:1.4}
+#runtimeBlock{margin-top:12px;padding-top:11px;border-top:1px solid var(--line)}
+#runtimeBlock b{color:var(--red)}
+#backupName,#backupIntro{font-size:14px;font-weight:bold}
+#backupName{margin-top:12px}
+#backup{background:var(--red);color:white;border-color:var(--red)}
+#backup:enabled:hover{background:#982216}
+#backup:disabled{background:var(--faint);color:var(--sub);border-color:var(--line)}
+#copyGhost{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;background:var(--light);padding:15px 17px;margin-top:17px;border-left:3px solid var(--red)}
+#copyGhost div{flex:1 1 235px;min-width:0}
+#copyGhost p{margin-top:3px}
+#copyGhost button{font-size:15px}
+#isolateNote,#uninstall{margin-top:14px}
+#setupbox .section-head{margin-bottom:10px}
+#setupbox .step:first-of-type{padding-top:0}
+#setupbox .row{gap:9px}
+#setupbox .row button{font-size:15px;padding:9px 12px}
+@media(max-width:420px){#copyGhost button,#backup{width:100%}.gamePaths{padding:10px 12px}}
+</style></head>
+<body>
+<main>
+<header>
+<div class="logo"><svg width="42" height="37" viewBox="0 0 44 37" fill="none" aria-hidden="true"><path d="M0 19 22 3l-4 31zM20 19 42 3l-4 31z" fill="#bd291a"/></svg><span>RE:FRAME<small>BBCF REPLAY LAB</small></span></div>
+<nav class="tabs" aria-label="功能"><button data-tab="work">对局复盘</button><button data-tab="db">录像库</button><button data-tab="train">训练 Ghost</button><button data-tab="history">复盘记录</button></nav>
+<button class="settings" data-tab="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 6h9m4 0h7M2 18h4m4 0h12"/><circle cx="13" cy="6" r="2.5"/><circle cx="8" cy="18" r="2.5"/></svg>安装与设置</button>
+</header>
+<div class="mast"><div class="heading"><div class="eyebrow" id="kicker">REPLAY ANALYSIS</div><h1 id="title">对局复盘</h1><p class="heroDesc" id="lead">只替换一侧的输入，看看当时还能怎么打。</p></div><div class="art" aria-hidden="true"></div></div>
+<div class="flag" id="preview" hidden>界面预览 · 按键、模型、安装状态和任务结果均为合成示例。</div>
+<div id="noticeUpdate" class="flag" hidden><span>请退出游戏后更新到 RE:FRAME 0.1.0。沿用当前安装方式，保留 Ghost、录像和报告。来自 1.4 或更早版本的短片可在复盘记录里选点重录。</span><button id="upgrade">更新复盘组件</button></div>
+<div id="err" role="alert" class="flag" hidden></div>
+<div id="task" hidden class="notice"><div class="line"><h3 id="taskTitle" role="status"></h3><div class="row"><button id="useNew" class="link" hidden>用这组训练 →</button><button id="logfolder" class="link" hidden>打开 BBCF_IM 日志目录 ↗</button><button id="result" class="link" hidden>打开报告 ↗</button><button class="link" id="dismiss" hidden>收起</button></div></div><progress id="progress" aria-label="正在处理"></progress><p id="last" class="note"></p><details id="log"><summary>查看运行日志</summary><pre id="logs"></pre></details></div>
+<div id="intro" hidden>
+<div><h2 id="introTitle">先连接本机的 BBCF</h2><p id="startup"></p><p id="startNote" class="muted"></p><p id="backupIntro" hidden></p>
+<button class="link" id="introSetup" hidden>查看安装位置和说明 ↗</button></div>
+<div><button class="cta" id="first"><span>选择 BBCF.exe</span><span>↗</span></button><small>Steam 版本 11073075 · 无需预装 BB IM</small>
+<button id="firstCurrent" hidden>改用当前 EXE</button>
+<button id="firstBackup" hidden>选择 EXE 备份</button>
+<button id="firstIsolate" hidden>独立安装，与 BB IM 共存</button></div>
+</div>
+<div id="workbox" hidden>
+<div class="cols">
+<section>
+<div class="line section-head"><h2>对局录像</h2><span class="note" id="roundCount"></span></div>
+<div class="filebox" id="matchBox"><div class="row"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="32" height="26" rx="2"/><path d="M9 6v24M27 6v24M2 13h7m18 0h7M2 23h7m18 0h7"/><path fill="currentColor" stroke="none" d="M15 13v10l8-5z"/></svg><div><b id="filename">还没有选择录像</b><small id="matchnote">本机 .dat 文件，64 KiB</small></div></div><button id="choose">选择录像</button></div>
+<div class="line subline" id="fixtureline"><button class="link" data-tab="db">从录像库下载 ↗</button><button class="link" id="fixture">载入样本 · Ragna vs Jin ↗</button></div>
+<div class="line subline" id="pairline" hidden><button class="link" data-tab="db" id="samepair">找同对局录像 ↗</button><button class="link" id="clearReplay">清除录像</button></div>
+<div class="field"><span class="caption" id="whom">让 Ghost 接管哪一侧？</span>
+<div class="sides" role="group" aria-labelledby="whom"><button class="side" id="p1" aria-pressed="true"><em>P1</em><span>待选择</span></button><button class="side" id="p2" aria-pressed="false"><em>P2</em><span>待选择</span></button></div></div>
+<div class="field"><label for="ghost">接管模型</label><select id="ghost"></select>
+<div class="line subline"><span id="opponent"></span><button class="link" data-tab="train">训练新模型 ↗</button></div></div>
+</section>
+<section>
+<div class="line section-head"><h2>分析设置</h2><small style="font-weight:800">动态时长</small></div>
+<div class="option" role="group" aria-label="扫描范围">
+<button id="trial" class="opt" aria-pressed="false"><b>快速试跑</b><small>12 个点 × 1 次</small></button>
+<button id="full" class="opt" aria-pressed="true"><b>全场分析</b><small>180 个点 × 3 次</small></button></div>
+<p class="subline" id="explain"></p>
+<div class="depth">
+ <div class="line"><b id="defenseTitle">抗压搜索</b><small id="defenseBudget" aria-live="polite"></small></div>
+ <div id="depths" role="group" aria-labelledby="defenseTitle" aria-describedby="defenseNote">
+  <button data-depth="off">关闭</button><button data-depth="light">轻量</button>
+  <button data-depth="standard">标准</button><button data-depth="deep">深入</button>
+ </div>
+ <p class="subline" id="defenseNote"></p>
+</div>
+<label class="action" for="video"><span><b>导出对比视频</b><small id="vnote">录制范围不影响报告收录的标记。</small></span><input id="video" type="checkbox" role="switch" class="switch" checked></label>
+<div id="scopeRow" role="group" aria-label="录制范围" aria-describedby="scopeNote">
+ <button data-scope="unique" aria-pressed="true">去重后全部</button>
+ <button data-scope="all" aria-pressed="false">全部标记</button>
+ <button data-scope="smart" aria-pressed="false">精选 3 处</button>
+</div>
+<p class="subline" id="scopeNote"></p>
+<button id="go" class="cta"><span>开始分析</span><span>→</span></button><p class="note" id="hint"></p>
+</section></div></div>
+<section id="dbbox" hidden>
+ <div class="line cutoffs">
+  <div><b id="pairsummary"></b><p class="note" id="pairnote"></p></div>
+  <label class="row" for="minimum">训练下限 <select id="minimum" aria-label="最低有效录像数"><option value="5">5 场 · 试跑</option><option value="10">10 场</option><option value="20">20 场</option><option value="30" selected>30 场</option><option value="50">50 场</option><option value="100">100 场</option><option value="200">200 场</option><option value="300">300 场</option><option value="500">500 场</option></select></label>
+ </div>
+ <section id="picks" hidden>
+  <div class="line"><h2 id="picktitle"></h2><button class="link" id="backlist">← 返回选手目录</button></div>
+  <form id="cut" class="filters">
+   <div><label for="enemy" class="caption">对手名或 Steam ID</label><input type="search" id="enemy" placeholder="全部对手" maxlength="64"></div>
+   <div><label for="outcome" class="caption">选手战果</label><select id="outcome"><option value="">全部</option><option value="W">获胜</option><option value="L">落败</option></select></div>
+   <div><label for="since" class="caption">起始日期</label><input type="date" id="since"></div>
+   <div><label for="until" class="caption">截止日期</label><input type="date" id="until"></div>
+   <button type="submit" id="narrow">筛选录像</button>
+  </form>
+  <div class="line picktools"><div class="row"><label class="row"><input id="allrows" type="checkbox">全选本页</label><span id="picktotal"></span><button id="unpick" class="link">清空勾选</button></div>
+   <button id="selectedGet">下载勾选的录像</button></div>
+  <p id="dirty" class="note" hidden>条件已变化。点击「筛选录像」更新结果并清空之前的勾选。</p>
+  <div id="matchlist"></div>
+  <div class="line pager"><button id="lastgames">← 上一页</button><span id="whichgames"></span><button id="nextgames">下一页 →</button></div>
+  <p class="note step">日期使用录像库记录的对局时间。翻页会保留勾选，更改筛选条件后重新选择。勾选数量需达到训练下限。去重、排除待复盘原局后仍需达标，数量不足时不会用其他对局代替。</p>
+ </section>
+ <section id="localgames" class="target" hidden>
+  <div class="line"><b id="localtitle"></b><button class="link" id="hideLocal">收起</button></div>
+  <div class="localrow"><select id="localfile" aria-label="已下载的录像"></select><button id="loadgame">载入这场复盘 →</button><button id="trainset">用这组训练 →</button></div>
+ </section>
+ <form id="dbform" class="filters">
+  <div><label class="caption" for="dbchar">选手使用的角色</label><select id="dbchar"></select></div>
+  <div><label class="caption" for="dbopp">对手角色</label><select id="dbopp"></select></div>
+  <div><label class="caption" for="dbquery">选手名或 Steam ID</label><input type="search" id="dbquery" maxlength="64" placeholder="留空可浏览该角色的选手" autocomplete="off"></div>
+  <button id="dbfind" type="submit">查找选手 ↗</button>
+ </form>
+ <div id="dbmain" class="cols">
+  <section><div class="line section-head"><h2>选手目录</h2><span id="dbstats" class="note"></span></div>
+   <div id="dbrows" aria-live="polite"></div>
+   <div class="line pager" id="pager" hidden><button id="dbprev">← 上一页</button><span id="dbpage"></span><button id="dbnext">下一页 →</button></div>
+  </section>
+  <section>
+   <h2 class="section-head">下载训练录像</h2>
+   <div class="target"><b id="dbname">尚未选择选手</b><p class="subline" id="dbrole"></p></div>
+   <button class="cta" id="btnmatches"><span>筛选并逐场勾选录像</span><span>→</span></button>
+   <div class="line quantity"><label for="dbcount">最多下载场数</label><input type="number" id="dbcount" value="100" min="30" required max="2000" step="1"></div>
+   <p class="note">只收录所选对局，排除重复、原局和不兼容录像。下限默认 30 场，5 场仅供试跑。</p>
+   <button class="cta" id="dbget"><span>批量下载最近录像</span><span>↓</span></button>
+   <p class="note subline">从 replays.blazqueue.com 获取公开录像。搜索和下载无需启动游戏，不上传本地录像。</p>
+   <div id="dbsaved"></div>
+  </section>
+ </div>
+</section>
+<div id="trainbox" class="cols" hidden>
+<section><h2 class="section-head">训练录像</h2>
+<button class="dbcall" data-tab="db">从 BB IM 录像库选择对局并下载 <span>↗</span></button>
+<label for="player" class="caption">选手与对局</label><select id="player"></select>
+<div class="line subline"><span id="trainnote">随包附带两位选手的公开录像。</span><button class="link" id="lib">选本地录像目录 ↗</button></div>
+<p id="trainfloor" class="note subline"></p><div class="step"><b>训练方式</b><p class="note">使用 BB IM 原生训练器。你选中的复盘录像会从训练集排除。自选目录时，选其中一份 .dat，工具按选手和双方角色筛选同目录文件。</p></div>
+<div class="field"><label for="device">训练设备</label><select id="device"></select><p id="hardware" class="subline"></p></div>
+<label class="checkrow" id="consentRow"><input type="checkbox" id="consent"><span id="disclosure">允许首次联网安装所选设备的训练工具。BB IM 会下载独立的 Python 3.11、NumPy 和 PyTorch，约 260 MB。已安装时会复用。</span></label>
+<button id="build" class="cta"><span>开始训练</span><span>→</span></button><p class="note">游戏在后台读取录像。训练结束后，到“对局复盘”选择同对局的 Ghost。</p>
+</section><section><div class="line section-head"><h2>本地模型</h2><button id="reload" class="link">刷新</button></div><div id="models"></div><button data-tab="work" class="link">返回对局复盘 →</button></section></div>
+<section id="historybox" class="wide" hidden>
+ <div id="historyList">
+  <div class="line"><h2>本机报告</h2><button class="link" id="reindex">刷新记录</button></div>
+  <p class="note step" id="resumehelp" hidden>补导出按原定范围补录，旧报告默认去重。“补录全部”包括相似点。要给旧视频补上前后各 1 秒的画面，请点“选点录制”再选“重录旧短片”。仅恢复已录片段不会打开游戏。</p>
+  <div id="history"></div>
+ </div>
+ <section id="clipPanel" hidden aria-labelledby="clipTitle">
+  <div class="row"><button id="clipBack" class="link">← 返回记录</button><span class="note" id="clipMeta"></span></div>
+  <div class="line" id="clipHead">
+   <div><h2 id="clipTitle">选择要录制的标记</h2><p id="clipSummary" class="note"></p></div>
+   <button id="clipOpen">打开报告 ↗</button>
+  </div>
+  <details id="clipPrevious" hidden>
+   <summary id="clipPreviousTitle">旧标记去向</summary>
+   <div id="clipChanges"></div>
+  </details>
+  <div class="clipGrid">
+   <div>
+    <div id="clipFilters">
+     <input id="clipFind" type="search" placeholder="搜索帧号、排名或操作" aria-label="搜索帧号、排名或操作">
+     <select id="clipCategory" aria-label="筛选局面类别"></select>
+     <select id="clipState" aria-label="筛选录制状态">
+      <option value="all">全部标记</option><option value="pending">仅分析</option>
+      <option value="ready">已录制</option><option value="short">旧短片</option><option value="unique">去重后</option>
+      <option value="similar">相似点</option><option value="chosen">已勾选</option>
+     </select>
+    </div>
+    <div class="line" id="clipTools">
+     <span class="note" id="clipFound" role="status"></span>
+     <div class="row"><button class="link" id="clipReset">重置筛选</button><button class="link" id="clipFilterAdd">选中筛选结果</button></div>
+    </div>
+    <div id="clipRows" role="group" aria-label="报告中的标记"></div>
+   </div>
+   <aside class="clipOptions">
+    <div>
+     <div class="row" style="justify-content:space-between;margin-top:0"><h3>快捷选择</h3><button class="link" id="clipClear">清空勾选</button></div>
+     <div class="row" id="clipOptionsTools"><button id="clipUnique">去重全选</button><button id="clipAll">全部标记</button><button id="clipSmart">只选精选</button></div>
+     <p class="note">快捷选择会替换当前勾选。上面三项只选未录视频，“全部标记”含相似点。</p>
+     <div id="clipLegacy" hidden>
+      <button id="clipRedo">重录旧短片</button>
+      <p class="note" id="clipLegacyHint"></p>
+     </div>
+    </div>
+    <div class="clipTotal">
+     <p aria-live="polite">已选 <b id="clipCount">0</b> 处<span class="note" id="clipHidden"></span></p>
+     <p id="clipEstimate"></p>
+     <button class="cta" id="clipRecord" disabled><span>录制所选</span><span>→</span></button>
+     <p id="clipBalance" class="note"></p>
+    </div>
+    <p class="note"><span id="clipContext"></span> 无需重新分析或训练。<span id="clipWorkflow"></span></p>
+   </aside>
+  </div>
+ </section>
+</section>
+<div id="setupbox" class="cols" hidden><section>
+<div class="line section-head"><h2>游戏目录</h2><b id="modeLabel"></b></div>
+<b id="installstatus" role="status"></b>
+<div class="gamePaths">
+ <b id="steamLabel">Steam 游戏目录</b><p class="break" id="path"></p>
+ <div id="runtimeBlock" hidden><b>工作台 · 独立复盘目录</b><p class="break" id="runtime"></p></div>
+</div>
+<div class="row"><button id="backup" hidden>选择 EXE 备份</button><button id="useCurrent" hidden>改用当前 EXE</button><button id="locate">选择 BBCF.exe</button><button id="verify">重新检查</button></div>
+<p id="backupName" hidden></p>
+<div id="copyGhost" hidden>
+ <div><b id="importCount"></b><p class="note">从原 BB IM 复制单一对局的模型，跳过已有模型。</p></div>
+ <button id="importbots">导入兼容 Ghost</button>
+</div>
+<p class="note step" id="installNote"></p>
+<button class="cta" id="install"><span>安装复盘组件</span><span>→</span></button>
+<div id="optionalInstall" hidden><button id="isolate">独立安装，与 BB IM 共存</button><p class="note" id="isolateNote">想保留游戏根目录给其他 MOD？共存版把复盘组件放入 BBCF_ReFrame 子目录，单独管理模型和设置。</p></div>
+<button id="uninstall" hidden>卸载复盘组件</button><p class="note subline" id="uninstallNote" hidden></p>
+</section><section><h2 class="section-head">使用须知</h2>
+<p class="note step">适用 Windows 10 / 11 x64 和 Steam BBCF 11073075。请保持 Steam 已登录。<span id="steamNote"></span></p>
+<p class="note step" id="privateData" hidden>共存版单独复制 data 下的音乐，其他大型资源用 NTFS 硬链接共享。首次安装会复制本地存档与 Save/Replay 游戏录像。请勿直接编辑共享的资源。工作台使用独立的本地存档、模型和设置，没有独立的 Steam 云存档。</p>
+<p class="note step">首次使用建议先试跑。<span id="setupWorkflow"></span>全部完成后，工作台会请求关闭本次录制窗口。</p>
+<p class="note step">游戏盘按所选片段中最大一段的截图量预留空间。全部 MP4 另占报告所在盘空间，若在同一磁盘，请合计预留。可在复盘记录中选点查看截图空间估算。</p>
+<button id="showlogs" class="link">打开 BBCF_IM 文件夹 ↗</button><br><button id="manual" class="link">手动进入 BB IM ↗</button>
+</section></div>
+<footer class="foot"><div class="row"><small id="installed">正在检查本机安装</small><small>RE:FRAME 0.1.0 · BB IM v9.0.1</small></div><div class="row"><button class="link" id="sample">示例报告 ↗</button><button class="link" id="exit">关闭工作台</button></div></footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), all=s=>Array.from(document.querySelectorAll(s));
+const txt=(id,s)=>$(id).textContent=s,show=(id,yes)=>$(id).hidden=!yes;
+const demo='/*MODE*/'==='preview', token=location.hash.slice(1);
+const saved=(k,d)=>{try{return sessionStorage.getItem('bbcf/'+k)??d}catch{return d}},keep=(k,v)=>{if(!demo)try{sessionStorage.setItem('bbcf/'+k,v)}catch{}};
+const sections={db:['录像库','REPLAY DATABASE','按角色查找 BB IM 公开录像，选择选手和对局组合。'],work:['对局复盘','REPLAY ANALYSIS','固定对手的原始输入，寻找当时能改变局面的操作。'],train:['训练 Ghost','GHOST TRAINING','固定选手、使用角色和对手角色，训练这组对局的 Ghost。'],history:['复盘记录','REVIEW ARCHIVE','查看已分析的标记，补录任意点位的对比视频。'],setup:['安装与设置','LOCAL SETUP','检查游戏版本、管理本地复盘组件。']};
+let tab=demo?'work':saved('tab','work'),side=demo?1:Number(saved('side','1')),quick=!demo&&saved('quick','0')==='1',busy=false,selected='',disposed='',wasRunning=false,lastGame='',data=null;
+if(!sections[tab])tab='work';
+const defenseLevels={off:[0,0],light:[6,6],standard:[16,16],deep:[32,48]};
+let defense=demo?'standard':saved('defense','standard');
+if(!Object.hasOwn(defenseLevels,defense))defense='standard';
+$('video').checked=demo||saved('video','1')==='1';
+const scopeNames={unique:'去重后全部',all:'全部标记',smart:'精选'};
+const contextNote='前后各多录 1 秒，遇 KO 或回合边界会缩短。结算后恢复原录像输入，评分不变。';
+const recordingNote='录制时只启动一次游戏，请保持窗口可见。每段录完后会编码并校验 MP4，成功后自动删除该段临时 BMP 截图，再录下一段。失败时保留该段截图。';
+txt('clipWorkflow',recordingNote);txt('setupWorkflow',recordingNote);
+let scope='unique';
+function el(tag,value,css=''){const e=document.createElement(tag);e.textContent=value;e.className=css;return e}
+function action(label,fn){const b=el('button',label);b.onclick=fn;return b}
+function focusTop(){window.scrollTo({top:0,behavior:'instant'})}
+function goTab(key){clipPlan=null;tab=key;keep('tab',tab);paint();focusTop()}
+function sideSet(n){side=n;keep('side',side);paint()}
+function options(id,entries,value){
+ const t=$(id);t.replaceChildren(...entries.map(([value,name])=>new Option(name,value)));
+ if(entries.some(v=>v[0]===value))t.value=value
+}
+function scanFields(){
+ const q=data.replay,ready=!!q;show('fixtureline',!ready);show('fixture',!!data.has_fixture);
+ if(ready&&!q.technical[side-1]&&q.technical[2-side])side=3-side;
+ txt('filename',ready?q.name:'还没有选择录像');txt('choose',ready?'更换录像':'选择录像');
+ $('matchBox').classList.toggle('ready',ready);
+ const names=q?.roles??[],frames=q?.rounds?.reduce((a,b)=>a+b,0);
+ txt('roundCount',ready?q.rounds.length+' 回合  /  '+frames.toLocaleString('en-US')+' 帧':'');
+ txt('matchnote',ready?names.join('   vs   ')+'   ·   '+q.key.slice(0,8):'本机 .dat 文件，64 KiB');
+ for(let i=1;i<=2;i++){
+   const b=$('p'+i);b.setAttribute('aria-pressed',String(ready&&i===side));b.lastElementChild.textContent=names[i-1]||'待选择';
+   b.disabled=!ready||!q.technical[i-1]||data.job.running
+ }
+ show('pairline',ready);
+ if(ready)txt('samepair','找 '+names[side-1]+' 对 '+names[2-side]+' 的录像 ↗');
+ const models=data.models.filter(m=>ready&&m.char===q.chars[side-1]&&m.versus===q.chars[2-side]).sort((a,b)=>(b.versus??-1)-(a.versus??-1));
+ const last=selected||$('ghost').value||saved('ghost','');selected='';
+ options('ghost',models.length?models.map(m=>[m.key,m.name+'  ·  '+m.role+(' vs '+data.characters[m.versus])+(m.count?'  /  '+m.count+' 场':'')]):[['',ready?'暂无 '+names[side-1]+' 对 '+names[2-side]+' 模型':'请先选择录像']],last);
+ $('ghost').disabled=!models.length||data.job.running;
+ txt('opponent',ready?'P'+(3-side)+' '+names[2-side]+' 沿用原录像输入':'只列出双方角色均匹配的模型。');
+ $('trial').setAttribute('aria-pressed',String(quick));$('full').setAttribute('aria-pressed',String(!quick));
+ const [places,choices]=defenseLevels[defense];
+ for(const b of all('[data-depth]')){
+   b.setAttribute('aria-pressed',String(b.dataset.depth===defense));
+   b.disabled=data.job.running;
+ }
+ txt('defenseBudget',places?'最多 '+places+' 处 × 每处 '+choices+' 种':'只分析 Ghost');
+ txt('defenseNote',!places?'关闭后跳过额外试招，正常分析 Ghost 的表现。':
+  '对手按键不变，另试不同操作和时机。'+
+  (defense==='deep'?'深入最多试 1,536 次，耗时较长，仍有遗漏。':'耗时随档位增加，无法穷尽所有组合。'));
+ txt('explain',quick?'Ghost 每点仅试一次，适合检查运行环境。':'立回观察 60 帧，防守随压制延长。命中后跟到受身、恢复或 KO，最长 900 帧。');
+ const v=$('video');if(!data.video)v.checked=false;v.disabled=!data.video||data.job.running;
+ txt('vnote',!data.video?'找不到 FFmpeg，请检查便携包。':v.checked?contextNote:'只生成报告，之后可到复盘记录选点录制。');
+ show('scopeRow',v.checked);show('scopeNote',v.checked);
+ for(const b of all('[data-scope]')){
+  b.setAttribute('aria-pressed',String(b.dataset.scope===scope));
+  b.disabled=!v.checked||data.job.running;
+ }
+ const range=scope==='smart'?'按局面挑选最多 3 处。其余标记可在复盘记录中补录。':
+  scope==='all'?'包含相似点，每个标记都录一段。':'同段相似操作只录一个代表，其余可手动补录。';
+ txt('scopeNote',range+recordingNote);
+ const hint=!ready?'先选择一场对局录像。':!q.technical[side-1]?'录像中未找到 Technical 操作的一侧。':!models.length?'点击“找同对局录像”下载训练集，或在“训练 Ghost”选择同对局数据。':
+  v.checked?'游戏盘按最大一段预留截图空间，全部 MP4 另占报告所在盘空间。':'后台运行游戏。结束后可在复盘记录中导出视频。';
+ txt('hint',hint);$('go').disabled=!ready||!models.length||!q.technical[side-1]||data.job.running;
+ $('go').firstElementChild.textContent=data.job.running?'任务进行中':v.checked?'开始分析并导出':'开始分析';
+}
+let clipPlan=null,clipAutoAll=false;
+const marked=new Set();
+const isShort=p=>p.video===true&&p.context===false;
+const canRecord=p=>!p.video||isShort(p);
+const selectedClips=()=>clipPlan.items.filter(p=>canRecord(p)&&marked.has(p.id));
+const addByFilter=p=>$('clipState').value==='short'?isShort(p):!p.video;
+function getClips(key,fill=false){
+ clipAutoAll=fill;
+ call('catalog',{key});
+}
+function openClips(catalog){
+ const h=data.history.find(row=>row.key===catalog.key);
+ if(!h||!Array.isArray(catalog.items))throw Error('缺少标记清单，请刷新记录。');
+ clipPlan=catalog;
+ const items=clipPlan.items,changes=catalog.changes||[];
+ const old=items.filter(isShort).length;
+ show('clipLegacy',old>0);
+ txt('clipLegacyHint',old+' 处旧短片缺少前后画面。可一次重录或逐项勾选，新片另存，原视频保留。');
+ txt('clipContext',contextNote);
+ marked.clear();
+ if(clipAutoAll)for(const p of items)if(!p.video)marked.add(p.id);
+ clipAutoAll=false;
+ txt('clipMeta',h.time+'  /  P'+h.side+' · '+h.bot);
+ txt('clipTitle','选点录制  /  '+h.match);
+ txt('clipSummary','全部 '+items.length+' 处  ·  去重后 '+items.filter(p=>!p.duplicate).length+
+  ' 处  ·  已录 '+items.filter(p=>p.video).length+' 处  ·  仅分析 '+items.filter(p=>!p.video).length+' 处');
+ options('clipCategory',[['','全部局面'],...Array.from(new Set(items.map(p=>p.group).filter(Boolean)),g=>[g,g])],'');
+ $('clipState').value='all';$('clipFind').value='';
+ show('clipPrevious',changes.length>0);$('clipPrevious').open=false;
+ txt('clipPreviousTitle','旧标记去向 · '+changes.length+' 处');
+ $('clipChanges').replaceChildren(...changes.map(c=>{
+   const item=el('p','');item.append(el('b',c.id),el('span',c.note));return item
+ }));
+ paintClips();$('clipPanel').scrollIntoView({block:'start'});
+}
+function filteredClips(){
+ const state=$('clipState').value,group=$('clipCategory').value;
+ const q=$('clipFind').value.toUpperCase().replace(/[\s·-]/g,'');
+ return clipPlan.items.filter(p=>{
+  if(group&&p.group!==group)return false;
+  if((state==='pending'&&p.video)||(state==='ready'&&!p.video)||(state==='short'&&!isShort(p))||(state==='similar'&&!p.duplicate)
+     ||(state==='unique'&&p.duplicate)||(state==='chosen'&&!marked.has(p.id)))return false;
+  if(!q)return true;
+  if(/^#\d+$/.test(q))return p.rank===Number(q.slice(1));
+  return [p.id,p.kind,p.group,p.phase].some(x=>String(x||'').toUpperCase().replace(/[\s·-]/g,'').includes(q))
+     ||(/^\d+$/.test(q)&&p.rank===Number(q));
+ });
+}
+function clipTotals(rows){
+ const chosen=selectedClips(),redo=chosen.filter(isShort).length;
+ const count=chosen.length,hidden=count-rows.filter(p=>marked.has(p.id)).length;
+ const bytes=chosen.reduce((peak,p)=>Math.max(peak,p.bytes),0)+(128<<20);
+ txt('clipCount',count);
+ txt('clipHidden',hidden?'，其中 '+hidden+' 处在筛选范围外':'');
+ txt('clipEstimate',count?'游戏盘截图峰值约 '+(Math.ceil(bytes/2**30*10)/10).toFixed(1)+' GiB，含 128 MiB 余量。全部 MP4 另占报告所在盘空间。':'勾选标记后估算截图峰值。');
+ const reason=data.job.running?'请等待当前任务完成。':!data.video?'找不到 FFmpeg，请检查便携包。':
+  !data.check.installed?'请先安装复盘组件。':data.check.outdated?'请先更新复盘组件。':'';
+ txt('clipBalance',reason||(redo?'含 '+redo+' 处重录，原视频保留。':!clipPlan.items.some(canRecord)?'所有标记均已录制。':''));
+ show('clipBalance',!!$('clipBalance').textContent);
+ $('clipRecord').disabled=!!reason||!count;
+ $('clipRecord').firstElementChild.textContent=count?'录制所选 '+count+' 处':'录制所选';
+ txt('clipFilterAdd',$('clipState').value==='short'?'选中筛出的旧短片':'选中筛出的未录点');
+ $('clipFilterAdd').disabled=!rows.some(p=>addByFilter(p)&&!marked.has(p.id));
+ $('clipClear').disabled=!count;
+}
+function clipMatches(p,scope){
+ if(scope==='short')return isShort(p);
+ return !p.video&&(scope==='all'||(scope==='unique'&&!p.duplicate)||(scope==='smart'&&clipPlan.recommended.includes(p.id)));
+}
+function paintClips(){
+ show('clipPanel',!!clipPlan);show('historyList',!clipPlan);
+ if(!clipPlan)return;
+ const rows=filteredClips(),list=$('clipRows'),ranks=new Map(clipPlan.items.map(p=>[p.id,p.rank]));
+ const rank=n=>'#'+String(n).padStart(2,'0');
+ list.replaceChildren();
+ for(const p of rows){
+  const line=el('label','','clipRow'),box=document.createElement('input');
+  box.type='checkbox';box.value=p.id;box.checked=marked.has(p.id);box.disabled=!canRecord(p);
+  box.onchange=()=>{
+   if(box.checked)marked.add(p.id);else marked.delete(p.id);
+   if($('clipState').value==='chosen')paintClips();else clipTotals(rows)
+  };
+  const id=el('span',p.id,'clipId'),kind=el('span',p.kind,'clipKind');
+  id.append(el('small',p.group||p.phase||'其他'));
+  const extra=[];
+  if(p.phase&&p.phase!==p.group)extra.push(p.phase);
+  if(clipPlan.recommended.includes(p.id))extra.push('精选');
+  if(p.duplicate)extra.push('与 '+(ranks.has(p.duplicate)?rank(ranks.get(p.duplicate))+' ':'')+p.duplicate+' 相似');
+  if(extra.length)kind.append(el('small',extra.join(' · ')));
+  const score=el('span',String(p.score),'clipScore');score.append(el('small',' 分'));
+  line.append(box,el('span',rank(p.rank),'clipRank'),id,kind,score,
+    el('span',isShort(p)?'旧短片':p.video?'已录制':'仅分析','clipStatus'+(isShort(p)?' short':p.video?' done':'')));
+  list.append(line);
+ }
+ if(!rows.length)list.append(el('p','没有符合条件的标记。','note step'));
+ txt('clipFound',rows.length+' / '+clipPlan.items.length+' 处');
+ for(const [id,key] of [['clipUnique','unique'],['clipSmart','smart'],['clipAll','all'],['clipRedo','short']]){
+  $(id).disabled=!clipPlan.items.some(p=>clipMatches(p,key));
+  $(id).onclick=()=>{
+    marked.clear();
+    for(const p of clipPlan.items)if(clipMatches(p,key))marked.add(p.id);
+    resetClips()
+  };
+ }
+ clipTotals(rows);
+}
+function resetClips(){
+ $('clipFind').value='';$('clipState').value='all';$('clipCategory').value='';
+ paintClips();$('clipRows').scrollTop=0;
+}
+$('clipBack').onclick=()=>{
+ clipPlan=null;paintClips();$('historyList').scrollIntoView({block:'start'})
+};
+$('clipOpen').onclick=()=>call('open',{key:clipPlan.key});
+$('clipReset').onclick=resetClips;
+$('clipFind').oninput=$('clipCategory').onchange=$('clipState').onchange=()=>{
+ paintClips();$('clipRows').scrollTop=0
+};
+$('clipFilterAdd').onclick=()=>{
+ for(const p of filteredClips())if(addByFilter(p))marked.add(p.id);
+ paintClips();
+};
+$('clipClear').onclick=()=>{marked.clear();paintClips()};
+$('clipRecord').onclick=()=>{
+ const ids=selectedClips().map(p=>p.id);
+ if(ids.length)call('record',{key:clipPlan.key,ids});
+};
+function makeHistory(){
+ if(data.job.running||!data.history.some(h=>h.key===clipPlan?.key))clipPlan=null;
+ paintClips();
+ const list=$('history');list.replaceChildren();
+ show('resumehelp',data.history.some(h=>h.count));
+ data.history.forEach(h=>{
+  const a=el('article','','entry'),name=el('div',''),time=el('div',''),tools=el('div','','row');
+  name.append(el('b',h.match),el('small','P'+h.side+'  ·  '+h.bot),el('small',h.time));
+  time.append(el('b','已录 '+h.video+' / 全部 '+h.count+' 处'));
+  const plan=scopeNames[h.scope]||scopeNames.unique;
+  if(h.count){
+   time.append(el('small','仅分析 '+Math.max(0,h.count-h.video)+' 处'+(h.unique!=null?'  ·  去重后 '+h.unique+' 处':'')));
+   if(h.expected&&h.done!=null)time.append(el('small',plan+'  ·  '+(h.expected>h.done?'待录 '+(h.expected-h.done)+' 处':'已完成')));
+  }
+  tools.append(action('打开报告 ↗',()=>call('open',{key:h.key})));
+  if(h.count)tools.append(action('选点录制',()=>getClips(h.key)));
+  if(h.count>h.video)tools.append(action('补录全部',()=>getClips(h.key,true)));
+  if(h.count&&(h.incomplete??(h.video<h.count))&&data.video){
+    if(data.check.installed&&!data.check.outdated){
+      const add=action('补导出视频 · '+plan,()=>call('export',{key:h.key}));
+      add.className='resume';
+      tools.append(add)
+    }
+    if(h.resume&&data.game)tools.append(action('仅恢复已录片段',()=>call('recover',{key:h.key})))
+  }
+  tools.append(action('文件夹',()=>call('folder',{key:h.key})));
+  a.append(name,time,tools);list.append(a)
+ });
+ if(!list.children.length)list.append(el('p','还没有复盘记录。开始一次分析后，报告会保存在这里。','note step'));
+}
+let picking=false,signature='',selection=new Set(),viewKey='',pageDrawn='';
+let pairContext='';
+function target(){return data.replay?[data.replay.chars[side-1],data.replay.chars[2-side]]:null}
+function minGames(){return Number($('minimum').value)||30}
+function usableBatch(row){
+ const pair=target();
+ return !!row&&row.opponent>=0&&row.usable>=row.minimum&&(!pair||(row.character===pair[0]&&row.opponent===pair[1]))
+}
+function align(){
+ const pair=target(),context=pair?data.replay.key+'/'+side:'free';
+ if(context!==pairContext){
+   if(pairContext){
+     picking=false;dbChosen='';selection.clear();viewKey='';$('dbquery').value='';$('cut').reset();
+   }
+   pairContext=context;
+ }
+ if(pair){$('dbchar').value=String(pair[0]);$('dbopp').value=String(pair[1])}
+ txt('pairsummary',pair?'跟随复盘  /  P'+side+'  '+data.characters[pair[0]]+'  vs  '+data.characters[pair[1]]:'自由选择训练对局');
+ txt('pairnote',pair?'已锁定双方角色。回到对局复盘切换 P1 / P2，或清除录像后自由查询。':'先载入复盘录像可自动匹配双方角色。下限按去重和排除原局后的有效场数计算。');
+}
+$('minimum').onchange=()=>{keep('minimum',$('minimum').value);if(Number($('dbcount').value)<minGames())$('dbcount').value=minGames();dbView();training()};
+if(['5','10','20','30','50','100','200','300','500'].includes(saved('minimum','30'))) $('minimum').value=saved('minimum','30');
+$('dbcount').oninput=()=>{$('dbget').disabled=!dbChosen||data.job.running||!$('dbcount').checkValidity()||!data.directory?.players.some(p=>p.id===dbChosen&&p.allowed&&p.games>=minGames())};
+function dirty(){
+ const m=data.matches;
+ return !m||$('since').value!==m.start||$('until').value!==m.end||$('enemy').value.trim()!==m.other||outcome()!==m.won
+}
+function outcome(){return $('outcome').value?$('outcome').value==='W':null}
+function requestGames(offset){
+ const d=data.directory;
+ if(!dbMatches()||!dbChosen)return;
+ if($('until').value&&$('since').value>$('until').value){fault('起始日期不能晚于截止日期。');return}
+ if(data.matches&&selection.size&&dirty()&&!confirm('重新筛选会清空当前勾选，继续吗？'))return;
+ picking=true;viewKey='';
+ call('matches',{ticket:d.ticket,player:dbChosen,offset,won:outcome(),from:$('since').value,to:$('until').value,other:$('enemy').value.trim()})
+}
+function validList(){
+ const m=data.matches;
+ return m&&m.player===dbChosen&&m.ticket===data.directory?.ticket
+}
+function pickTools(){
+ const m=data.matches,rows=validList()?m.rows:[],checked=rows.filter(r=>selection.has(r.filename)).length;
+ const stale=validList()&&dirty(),lock=data.job.running||stale||!validList();
+ $('allrows').checked=!!checked&&checked===rows.length;
+ $('allrows').indeterminate=checked>0&&checked<rows.length;
+ $('allrows').disabled=lock||!rows.length;
+ $('unpick').disabled=data.job.running||!selection.size;
+ $('selectedGet').disabled=lock||selection.size<minGames()||selection.size>2000;
+ txt('selectedGet',selection.size<minGames()?'已选 '+selection.size+' 场 · 还差 '+(minGames()-selection.size)+' 场':selection.size>2000?'最多勾选 2000 场':'下载已选 '+selection.size+' 场 ↓');
+ $('lastgames').disabled=lock||!m?.offset;
+ $('nextgames').disabled=lock||!m?.more;
+ show('dirty',stale);
+ for(const box of all('#matchlist input')){box.checked=selection.has(box.value);box.disabled=lock}
+}
+function matchView(){
+ const m=data.matches,d=data.directory,run=data.job.running;
+ show('picks',picking);show('dbform',!picking);show('dbmain',!picking);
+ if(!picking)return;
+ const list=$('matchlist');list.replaceChildren();
+ const person=d?.players.find(r=>r.id===dbChosen);
+ txt('picktitle',(person?.name||'')+'   /   '+data.characters[d.character]+(d.opponent===-1?'':' vs '+data.characters[d.opponent]));
+ for(const control of [...$('cut').elements,$('backlist')])control.disabled=run;
+ if(!validList()){
+    txt('picktotal','');txt('whichgames','');
+    list.append(el('p',run?'正在加载对局…':'未获得录像，请检查筛选条件和网络。','step note'));pickTools();return
+ }
+ if(signature!==m.token){selection.clear();signature=m.token}
+ if(pageDrawn!==m.token+'-'+m.offset){pageDrawn=m.token+'-'+m.offset;list.scrollTop=0}
+ txt('picktotal',m.total==null?'本页 '+m.rows.length+' 场':'共 '+m.total.toLocaleString('zh-CN')+' 场');
+ txt('whichgames','第 '+(1+m.offset/m.perPage)+' 页');
+ for(const r of m.rows){
+   const line=el('label','','replayrow'),box=document.createElement('input');
+   box.type='checkbox';box.value=r.filename;box.checked=selection.has(r.filename);
+   box.onchange=()=>{if(box.checked)selection.add(r.filename);else selection.delete(r.filename);pickTools()};
+   const when=el('div','', 'when'),parts=r.datetime.split(' ');
+   when.append(el('b',parts[0]),el('small',parts[1]||''));
+   line.append(box,when);
+   for(const n of [1,2]){
+     const k='p'+n,cell=el('div','',k),lv=r[k+'_level'];
+     cell.append(el('b',r[k]||'未命名'),el('small','P'+n+' · '+data.characters[r[k+'_toon']]+(lv?' · Lv.'+lv:'')));
+     line.append(cell)
+   }
+   const mark=r.winner===0||r.winner===1,won=r.side===r.winner;
+   const result=el('div','','winner');
+   result.append(el('b',mark?(won?'胜':'负'):'平',mark&&won?'won':''),el('small',(mark?'P'+(r.winner+1)+' 胜':'平局')));
+   const seconds=Math.floor((r.match_frames||0)/60);
+   const end=el('div','','duration');
+   end.append(el('b',seconds?Math.floor(seconds/60)+'′'+String(seconds%60).padStart(2,'0')+'″':'—'),el('small',r.filename.slice(0,8)));
+   line.title=r.filename;line.append(result,end);list.append(line)
+ }
+ if(!m.rows.length)list.append(el('p','没有匹配的录像。可以去掉日期或胜负条件再试。','step note'));
+ pickTools()
+}
+function localView(){
+ const m=data.local_matches;
+ show('localgames',!!m&&viewKey===m.key);
+ if(!m||m.key!==viewKey)return;
+ txt('localtitle',m.name+' · 已下载 '+m.files.length+' 场');
+ options('localfile',m.files,$('localfile').value);
+ show('trainset',usableBatch(data.collections.find(c=>c.key===m.key)));
+ $('trainset').disabled=data.job.running;$('loadgame').disabled=data.job.running||!m.files.length
+}
+$('btnmatches').onclick=()=>{
+ if(dbChosen!==data.matches?.player||data.directory.ticket!==data.matches?.ticket){
+   selection.clear();$('cut').reset()
+ }
+ requestGames(0)
+};
+$('backlist').onclick=()=>{picking=false;dbView()};
+$('cut').onsubmit=e=>{e.preventDefault();requestGames(0)};
+$('cut').oninput=pickTools;
+$('lastgames').onclick=()=>requestGames(data.matches.offset-data.matches.perPage);
+$('nextgames').onclick=()=>requestGames(data.matches.offset+data.matches.perPage);
+$('allrows').onchange=()=>{for(const r of data.matches.rows)if($('allrows').checked)selection.add(r.filename);else selection.delete(r.filename);pickTools()};
+$('unpick').onclick=()=>{selection.clear();pickTools()};
+$('selectedGet').onclick=()=>{
+ if(!validList()||dirty()||!selection.size)return;
+ call('pick_download',{ticket:data.directory.ticket,player:dbChosen,token:data.matches.token,filenames:[...selection]})
+};
+$('trainset').onclick=()=>readyBatch(viewKey);
+$('loadgame').onclick=()=>call('load_saved',{key:viewKey,name:$('localfile').value});
+$('hideLocal').onclick=()=>{viewKey='';localView()};
+
+let dbChosen='',dbTicket='',pinSource='',lastBatch='';
+function readyBatch(key){
+ const c=data.collections.find(v=>v.key===key);
+ if(!usableBatch(c))return;
+ pinSource=key;keep('source',key);disposed=data.job.id;goTab('train');
+}
+function dbQuery(offset=0){
+ const d=data.directory;
+ const payload=offset&&d?{character:d.character,opponent:d.opponent,query:d.query}:
+      {character:Number($('dbchar').value),opponent:Number($('dbopp').value),query:$('dbquery').value.trim()};
+ call('search',{...payload,offset})
+}
+function dbMatches(){
+ const d=data.directory;
+ return d&&Number($('dbchar').value)===d.character&&Number($('dbopp').value)===d.opponent&&$('dbquery').value.trim()===d.query
+}
+function dbView(){
+ const d=data.directory,run=data.job.running,loaded=!!$('dbchar').options.length;
+ const chars=(data.characters||[]).map((n,i)=>[String(i),n]);
+ if(!loaded){
+  options('dbchar',chars,String(d?.character??data.replay?.chars?.[side-1]??0));
+  options('dbopp',chars,String(d?.opponent??1));
+  $('dbquery').value=d?.query||'';
+ }
+ align();
+ if(dbTicket!==d?.ticket){
+   dbTicket=d?.ticket;dbChosen='';$('dbrows').scrollTop=0;
+ }
+ const active=dbMatches(),people=active?d.players:[];
+ const person=people.find(v=>v.id===dbChosen&&v.allowed&&v.games>=minGames());
+ const list=$('dbrows');list.replaceChildren();
+ txt('dbstats',active?data.characters[d.character]+'  ·  '+d.total.toLocaleString('zh-CN')+' 人':'');
+ if(!people.length){
+   let label=run&&data.job.kind==='search'?'正在查询公开录像库…':active?'没有找到匹配的选手。试试清空选手名。':d?'筛选条件已变化，请重新查找。':'选择角色后点“查找选手”。只下载所选角色组合的录像。';
+   list.append(el('p',label,'step note'));
+ }
+ people.forEach(p=>{
+   const btn=action('',()=>{dbChosen=p.id;dbView();$('dbrows').querySelector('[aria-pressed=true]')?.focus({preventScroll:true})});
+   btn.className='person';btn.setAttribute('aria-pressed',String(p.id===person?.id));btn.disabled=!p.allowed||run||p.games<minGames();
+   const name=el('div',''),stat=el('div','');
+   name.append(el('b',p.name),el('small',p.id));
+   stat.append(el('b',p.games.toLocaleString('zh-CN')+' 场'),el('small',p.wins.toLocaleString('zh-CN')+' 胜'));
+   btn.append(name,stat,el('span',!p.allowed?'不可选':p.games<minGames()?'差 '+(minGames()-p.games)+' 场':p.id===person?.id?'已选 ✓':'选择 →'));list.append(btn)
+ });
+ show('pager',active&&(d.total>d.perPage||d.offset>0));
+ if(active){
+    txt('dbpage','第 '+(1+Math.floor(d.offset/d.perPage))+' 页');
+    $('dbprev').disabled=run||!d.offset;
+    $('dbnext').disabled=run||d.offset+d.perPage>=d.total||d.offset+d.perPage>10000;
+ }
+ txt('dbname',person?person.name:'尚未选择选手');
+ txt('dbrole',person?data.characters[d.character]+'  /  '+(d.opponent===-1?'全部对手':'对阵 '+data.characters[d.opponent])+'  ·  '+person.games+' 场':'从选手目录中选择一人。');
+ for(const id of ['dbchar','dbopp','dbquery','dbfind','dbcount'])$(id).disabled=run;
+ $('minimum').disabled=run;
+ if(target())$('dbchar').disabled=$('dbopp').disabled=true;
+ $('dbcount').min=String(minGames());
+ $('dbget').disabled=!person||run||!$('dbcount').checkValidity();$('btnmatches').disabled=!person||run;matchView();localView();
+ const savedList=$('dbsaved');savedList.replaceChildren();
+ if(data.collections.length)savedList.append(el('h3','已下载'));
+ data.collections.forEach(row=>{
+   const item=el('div','','step'),buttons=el('div','','row batchlinks');
+   item.append(el('b',row.name+'  /  '+row.role,'batchname'),el('small',row.rival+'  ·  '+row.usable+' 场可用 / '+row.count+' 场下载 · 下限 '+row.minimum));
+   const use=action(usableBatch(row)?'用这组训练 →':row.usable<row.minimum?'有效场数不足':'其他对局',()=>readyBatch(row.key));use.className='link';use.disabled=run||!usableBatch(row);
+   const folder=action('文件夹',()=>call('collection_folder',{key:row.key}));folder.className='link';folder.disabled=run;
+   const files=action('选录像',()=>call('local_matches',{key:row.key}));files.className='link';files.disabled=run;
+   buttons.append(files,use,folder);item.append(buttons);savedList.append(item)
+ })
+}
+$('dbform').onsubmit=e=>{e.preventDefault();dbQuery()};
+$('dbprev').onclick=()=>dbQuery(data.directory.offset-data.directory.perPage);
+$('dbnext').onclick=()=>dbQuery(data.directory.offset+data.directory.perPage);
+$('dbget').onclick=()=>{
+ if(!$('dbcount').reportValidity()||!dbMatches()||!dbChosen)return;
+ call('download',{ticket:data.directory.ticket,player:dbChosen,count:Number($('dbcount').value)})
+};
+for(const id of ['dbchar','dbopp','dbquery'])$(id).oninput=()=>{dbChosen='';dbView()};
+$('useNew').onclick=()=>readyBatch(data.job.collection);
+$('player').onchange=()=>{keep('source',$('player').value);training()};
+$('upgrade').onclick=()=>{if(confirm('关闭游戏后更新已安装的复盘 DLL 和版本清单。原游戏、模型和录像将保留。继续吗？'))call('upgrade',{confirm:true})};
+
+function training(){
+ let s=pinSource||$('player').value||saved('source','');pinSource='';
+ const pair=target();
+ const batches=data.collections.filter(usableBatch).map(c=>[c.key,c.name+'  /  '+c.role+' · '+c.rival+' · '+c.usable+' 场可用']);
+ const packs=[];
+ if(pair&&pair[0]===0){
+   ['示例选手 A','示例选手 B'].forEach((n,i)=>{
+     const k=data.included?.[i]?.[pair[1]]||0;
+     if(k>=minGames())packs.push([String(911000+i),n+' / Ragna · '+'对 '+data.characters[pair[1]]+' '+k+' / 106 场'])
+   });
+ }
+ const local=data.sources.filter(r=>pair&&r[1]===pair[0]&&r[4]===pair[1]&&r[3]>=minGames()).map(([p,c,n,k,o])=>[p+'_'+c,n+' vs '+data.characters[o]+' / 选手 '+p.slice(-6)+' · '+k+' 场']);
+ const entries=[...batches,...packs,...local];
+ options('player',entries.length?entries:[['','请先下载对应的训练录像']],s);
+ $('player').disabled=!entries.length||data.job.running;
+ const builtin=pair&&pair[0]===0&&data.included?.length?' · 两组样本各有 '+data.included.map(r=>r[pair[1]]).join(' / ')+' 场符合':'';
+ txt('trainnote',(pair?data.characters[pair[0]]+' 对 '+data.characters[pair[1]]:'用本地或附带录像训练时，请先在对局复盘选择录像')+' · 录像库可选 '+batches.length+' 组'+builtin);
+ txt('trainfloor',$('player').value.startsWith('db-')?'本组最低有效场数为 '+(data.collections.find(c=>c.key===$('player').value)?.minimum||minGames())+' 场。':'当前下限 '+minGames()+' 场。可在录像库调整。');
+ const avail=data.gpu||{},choice=$('device').value;
+ options('device',data.devices||[['cpu','CPU 处理器']],choice||data.preferred);
+ txt('hardware',avail.name?avail.name+'  ·  '+avail.mem+' GB  ·  驱动支持 CUDA '+avail.version+(data.preferred==='cpu'?'。设备或驱动不满足本版要求，可选择 CPU。':''):'未检测到可用的 NVIDIA CUDA 设备。可使用 CPU。');
+ const folder=$('models');folder.replaceChildren();
+ data.models.forEach(m=>{const row=el('div','','line');row.append(el('b',m.name),el('span',m.role+' vs '+data.characters[m.versus]+'  ·  '+m.count+' 场','note'));folder.append(row)});
+ if(!folder.children.length)folder.append(el('p','还没有模型。选择训练录像并开始训练，完成后这里会显示选手和角色。','note step'));
+ device()
+}
+function device(){
+ const d=$('device').value,done=data.trainers?.includes(d);
+ show('consentRow',!done);
+ txt('disclosure','允许首次联网下载独立训练工具，包括 Python、NumPy 和 PyTorch。'+(data.sizes?.[d]||'CPU 版约 260 MB。'));
+ $('build').disabled=(!done&&!$('consent').checked)||data.job.running||!data.check.installed||!$('player').value||!d;
+}
+function drawJob(){
+ const j=data.job,active=j.running,showJob=j.id&&j.id!==disposed;
+ show('task',showJob&&(active||j.error||!['search','matches'].includes(j.kind)));if(!showJob)return;
+ txt('taskTitle',j.title+(active?' · 运行中':j.error?' · 请检查':' · 已完成'));
+ show('useNew',!active&&j.collection&&data.collections.some(r=>r.key===j.collection&&usableBatch(r)));
+ show('logfolder',!active&&j.error&&j.title==='训练 Ghost'&&data.check.installed);
+ show('result',!!j.result&&!active);show('dismiss',!active);show('progress',active);
+ txt('last',j.error||(active?j.log.at(-1)||'正在启动…':j.result?(/恢复|导出|录制/.test(j.title)?j.log.at(-1)||'已更新视频报告。':'报告已保存在本机。'):j.kind?j.log.at(-1)||'':'模型列表已刷新。'));
+ txt('logs',j.log.join('\n'));if(!$('log').open)$('logs').scrollTop=$('logs').scrollHeight;
+}
+function localFingerprint(c){
+ return c.need_backup&&c.can_local&&typeof c.local_path==="string"&&c.local_path.trim()&&!c.installed&&typeof c.local_sha256==='string'&&/^[a-f0-9]{64}$/i.test(c.local_sha256)?c.local_sha256:'';
+}
+function installation(c){
+ const separate=!!c.isolated,ready=!!c.installed,backup=!!c.need_backup;
+ const fingerprint=localFingerprint(c),local=!!fingerprint;
+ const picked=!!c.local_backup&&!ready;
+ const localNote=picked?'仅使用来源可信的本机 Steam 版备份。未启动过的备份请慎用。仅在副本按需启用 4 GB。非标准副本可能崩溃、不同步或评分不准，建议先快速试跑。':'仅在确认本机 Steam 版可信、运行正常时使用。共存版复制当前 EXE，按需仅在副本启用 4 GB。非标准副本可能崩溃、不同步或评分不准，建议先快速试跑。';
+ const installable=local||!!c.can_install&&!backup,optional=!!c.can_isolate&&!separate&&!ready&&!backup;
+ const label=local?(picked?'使用所选备份安装共存版':'使用当前 EXE 安装共存版'):separate?'安装共存版':'安装复盘组件';
+ const verified=(picked?'所选备份 · '+(c.local_path||c.backup||'未知文件')+'　':'')+(local?'BB IM 版本标识匹配 · SHA-256 前 12 位 '+fingerprint.slice(0,12):!picked&&c.backup?'已验证原版备份 · '+c.backup:'');
+ const chooseBackup=picked?'可选择另一份备份，或改用当前游戏目录中的 BBCF.exe。':'请选择与当前游戏版本匹配的 BBCF.exe 备份，现有 EXE 将保留。';
+ const separation='从 Steam 启动原游戏和已有的 BB IM，从工作台启动独立复盘。两边不能同时运行。';
+ txt('introTitle',local?'选择共存版使用的 EXE':backup?'选择可用的 EXE 备份':separate?'与现有 MOD 共存':'先连接本机的 BBCF');
+ txt('startup',c.message||'');txt('installstatus',c.message||'');
+ txt('startNote',local?localNote:backup?chooseBackup:separate?separation+' 独立安装会保留原目录的 DLL。':
+  '选择游戏目录中的 BBCF.exe。工具会检查版本，按需创建支持 4 GB 内存的程序副本。');
+ show('introSetup',!!data.game);
+ $('first').firstElementChild.textContent=installable?label:backup?'选择 EXE 备份':'选择 BBCF.exe';
+ $('first').lastElementChild.textContent=installable?'→':'↗';
+ $('install').firstElementChild.textContent=label;
+ show('install',installable);show('optionalInstall',optional);show('firstIsolate',optional);
+ show('firstCurrent',picked);show('useCurrent',picked);show('backup',backup||picked);show('firstBackup',local);$('backup').classList.toggle('alternative',local);
+ for(const id of ['backupName','backupIntro']){show(id,!!verified);txt(id,verified)}
+ txt('modeLabel',c.local_active?'共存版 · 本机 EXE':separate?(ready?'共存版':'独立安装'):'');
+ txt('steamLabel',separate?'Steam · 原游戏与已有的 BB IM':'Steam 游戏目录');
+ txt('path',data.game||'尚未选择游戏');
+ show('runtimeBlock',separate&&!!c.runtime);txt('runtime',c.runtime||'');
+ txt('installNote',local?localNote:backup?chooseBackup:separate?
+   (ready?'复盘组件和 BBCF_IM 都位于独立目录。手动进入 BB IM 也会启动此目录中的游戏。':
+    '共存版将复盘 DLL 和程序放入独立目录，保留原版 EXE、已有的 dinput8.dll 和 MOD。请先退出游戏。'):
+   ready?'本工具已将复盘组件安装到游戏目录。请先退出游戏再更新或卸载。':
+   '常规安装会把 dinput8.dll 和清单写入游戏目录，按需创建支持 4 GB 内存的程序副本。不会覆盖其他 MOD。请先退出游戏。');
+ txt('steamNote',separate?separation:'普通启动不会启用复盘工具。');
+ show('privateData',separate||optional);
+ show('copyGhost',separate&&ready&&!c.outdated&&c.importable>0);
+ txt('importCount','可导入 '+(c.importable||0)+' 个兼容 Ghost');
+ show('uninstall',!!c.can_uninstall);show('uninstallNote',!!c.can_uninstall);
+ txt('uninstall',separate?'卸载共存版':'卸载复盘组件');
+ txt('uninstallNote',separate?'卸载仅移除共存版 DLL、4 GB 程序副本和清单。保留独立目录、资源与用户数据，方便重装。':'卸载保留模型、录像、设置和报告。');
+ show('manual',ready&&!c.outdated);show('showlogs',ready);
+ txt('manual',separate?'手动进入独立版 BB IM ↗':'手动进入 BB IM ↗');
+ txt('showlogs',separate?'打开独立版 BBCF_IM 文件夹 ↗':'打开 BBCF_IM 文件夹 ↗');
+ txt('installed',demo?'界面预览':c.outdated?'旧版组件待更新':c.local_active?'共存版 · 使用本机 EXE 副本':ready?(separate?'共存版已就绪':'本地组件已就绪'):local?'待选择共存版 EXE':backup?'需要 EXE 备份':separate?'共存版待安装':'尚未连接游戏');
+}
+function paint(){
+ if(!data)return;
+ const c=data.check,j=data.job,running=j.running;
+ all('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'true':'false'));
+ ['work','train','db','history','setup'].forEach(k=>show(k+'box',tab===k&&((c.installed&&!c.outdated)||k==='db'||k==='history'||k==='setup')));
+ show('noticeUpdate',!!c.outdated);
+ const intro=!c.installed&&(tab==='work'||tab==='train');
+ show('intro',intro);
+ const [t,k,l]=sections[tab];txt('title',t);txt('kicker',k);txt('lead',l);show('preview',demo);
+ installation(c);
+ ['first','firstIsolate','firstBackup','firstCurrent','useCurrent','backup','isolate','importbots','clearReplay','showlogs','upgrade','verify','locate','lib','fixture','choose','build','reload','install','uninstall','reindex','trial','full','player','manual','device','consent','sample','exit'].forEach(k=>$(k).disabled=running);
+ scanFields();training();makeHistory();dbView();drawJob();
+ if(running)all('.entry button').forEach(b=>b.disabled=true);
+}
+function fault(s){txt('err',s);show('err',!!s);if(s)$('err').scrollIntoView({block:'nearest'})}
+function openSample(){
+ const payload='/*REPORTDEMO*/';if(!payload.startsWith('/*')){const b=Uint8Array.from(atob(payload),c=>c.charCodeAt(0));const url=URL.createObjectURL(new Blob([b],{type:'text/html'}));window.open(url,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(url),60000)}
+}
+let afterPoll=null;
+async function call(action,payload={}){
+ if(busy){
+   if(busy==='state' && action!=='state' && !afterPoll)afterPoll=[action,{side,minimum:minGames(),...payload}];
+   return
+ }
+ if(demo){
+   if(['open','demo','scan'].includes(action))openSample();
+   else if(action!=='refresh')fault('这里仅预览界面。实际操作请按 README 完成构建并启动本机工作台。');
+   return
+ }
+ busy=action;
+ if(action==='install_local'||action==='isolate'||(action==='install'&&data.check.isolated)||action==='importbots'){
+   const note=action==='importbots'?'正在复制兼容的 Ghost，请保持工作台开启…':'正在准备独立目录、复制本地文件并检查资源，请保持工作台开启…';
+   for(const id of ['install','isolate','first','firstIsolate','firstBackup','firstCurrent','useCurrent','backup','importbots'])$(id).disabled=true;
+   txt('startup',note);txt('installstatus',note);
+ }
+ if(action!=='state')fault('');
+ try{
+   const response=await fetch('/action',{method:'POST',headers:{'Content-Type':'application/json','X-Session':token},body:JSON.stringify({action,side,minimum:minGames(),...payload})});
+   if(!response.ok)throw Error('连接无效，请重新运行启动器。');
+   const next=await response.json();
+   if(action==='quit'&&!next.error){document.querySelector('main').replaceChildren(el('h2','工作台已关闭。可以关闭此标签页。','wide'));clearInterval(loop);return}
+   let update=action!=='state'||!data||wasRunning!==next.job.running||data.job.id!==next.job.id;
+   data=next;wasRunning=next.job.running;
+   if(action==='record'&&!data.error)clipPlan=null;
+   if(action==='load_saved'&&!data.error){tab='work';disposed=data.job.id;keep('tab',tab);focusTop()}
+   if(action==='local_matches'&&!data.error){viewKey=data.local_matches.key;focusTop()}
+   if(action==='library'&&data.sources.length)pinSource=data.sources[0][0]+'_'+data.sources[0][1];
+   if(data.job.collection&&data.job.collection!==lastBatch&&!data.job.running){
+    lastBatch=data.job.collection;viewKey=lastBatch;
+    if(data.collections.some(c=>c.key===lastBatch&&usableBatch(c))){pinSource=lastBatch;keep('source',lastBatch)}
+   }
+   if(update){
+    if(data.job.id&&!data.job.running){const ready=data.job.log.find(x=>x.startsWith('GHOST_READY '));if(ready)selected=ready.split(' ')[1]}
+    if(['install','install_local','isolate','upgrade'].includes(action)&&data.check.installed&&!data.error){
+      tab=data.check.isolated&&data.check.importable>0?'setup':data.history.some(h=>h.resume&&h.incomplete)?'history':'train';
+      keep('tab',tab);focusTop()
+    }
+    if(action==='game'&&!data.check.installed)tab='setup';
+    if(action==='backup'&&!data.error)tab='setup';
+    if(action==='uninstall')tab='setup';
+    paint();
+   }else if(wasRunning)drawJob();
+   if(action==='catalog'&&!data.error&&tab==='history'&&data.catalog?.key===payload.key)openClips(data.catalog);
+   if(data.error)fault(data.error);
+   if(data.job.running&&action!=='state')$('task').scrollIntoView({block:'start'});
+ }catch(e){if(data)paint();fault('连接中断，请检查启动器窗口。'+e.message)}
+ finally{
+   busy=false;
+   if(afterPoll){const nextAction=afterPoll;afterPoll=null;call(...nextAction)}
+ }
+}
+all('[data-tab]').forEach(b=>b.onclick=()=>goTab(b.dataset.tab));
+function install(action='install'){
+ if(action==='install'&&data.check.need_backup){
+   const fingerprint=localFingerprint(data.check);
+   if(!fingerprint)return call('backup');
+   const c=data.check;
+   const prompt=c.local_backup?'确认使用所选的非标准 EXE 备份安装共存版？':'确认使用当前 BBCF.exe 安装共存版？';
+   const trust=c.local_backup?'仅使用可信的本机 Steam 版备份。未启动过的备份请慎用。':'仅在确认这是可信且能正常运行的本机 Steam 版时继续。';
+   const note=prompt+'\n'+c.local_path+'\nSHA-256 前 12 位 '+fingerprint.slice(0,12)+
+    '\n\n请先退出游戏。'+trust+'仅复制 EXE，按需在副本启用 4 GB。非标准副本可能崩溃、不同步或评分不准。';
+   if(confirm(note))call('install_local',{confirm:true,fingerprint});
+   return
+ }
+ const separate=action==='isolate'||data.check.isolated;
+ const note=separate?'安装到独立的 BBCF_ReFrame 目录，保留原有 EXE、DLL 和 BB IM。复制音乐、本地存档和游戏录像，通过 NTFS 硬链接共享其他大型资源。两边不能同时运行。':
+  '将配套的复盘 DLL 和清单安装到游戏目录，按需创建支持 4 GB 内存的程序副本。';
+ if(confirm(note+'请先退出游戏。继续安装吗？'))call(action,{confirm:true})
+}
+$('introSetup').onclick=()=>goTab('setup');
+$('first').onclick=()=>data.check.need_backup||data.check.can_install?install():call('game');
+$('firstCurrent').onclick=$('useCurrent').onclick=()=>call('use_current');
+$('firstBackup').onclick=$('backup').onclick=()=>call('backup');
+$('install').onclick=()=>install();
+$('isolate').onclick=$('firstIsolate').onclick=()=>install('isolate');
+$('importbots').onclick=()=>{
+ if(confirm('从原 BB IM 复制 '+data.check.importable+' 个兼容 Ghost 到独立目录？已有模型将跳过，原模型保持不变。'))call('importbots',{confirm:true})
+};
+$('uninstall').onclick=()=>{
+ const note=data.check.isolated?'仅移除共存版 DLL、4 GB 程序副本和清单。保留独立目录、资源、存档、模型、设置、录像和报告。原游戏和已有的 BB IM 不受影响。':
+  '移除本工具安装的 DLL、清单和独立副本，保留录像、模型和报告。';
+ if(confirm(note+'请先退出游戏。继续卸载吗？'))call('uninstall',{confirm:true})
+};
+for(const [key,op] of Object.entries({clearReplay:'clear_replay',showlogs:'logs',logfolder:'logs',fixture:'fixture',choose:'replay',locate:'game',lib:'library',reindex:'refresh',reload:'refresh',manual:'manual',verify:'refresh',sample:'demo',exit:'quit'}))$(key).onclick=()=>call(op);
+$('p1').onclick=()=>sideSet(1);$('p2').onclick=()=>sideSet(2);
+$('ghost').onchange=()=>keep('ghost',$('ghost').value);
+$('video').onchange=()=>{keep('video',$('video').checked?'1':'0');scanFields()};
+$('trial').onclick=()=>{quick=true;keep('quick','1');scanFields()};
+$('full').onclick=()=>{quick=false;keep('quick','0');scanFields()};
+$('device').onchange=()=>{$('consent').checked=false;device()};$('consent').onchange=device;
+for(const b of all('[data-depth]'))b.onclick=()=>{defense=b.dataset.depth;keep('defense',defense);scanFields()};
+for(const b of all('[data-scope]'))b.onclick=()=>{scope=b.dataset.scope;scanFields()};
+$('go').onclick=()=>call('scan',{side,quick,defense,scope,bot:$('ghost').value,video:$('video').checked});
+$('build').onclick=()=>call('train',{source:$('player').value,device:$('device').value,consent:$('consent').checked});
+$('result').onclick=()=>call('open',{key:data.job.result});
+$('dismiss').onclick=()=>{disposed=data.job.id;show('task',false)};
+if(demo){
+ data={characters:["Ragna", "Jin", "Noel", "Rachel", "Taokaka", "Tager", "Litchi", "Arakune", "Bang", "Carl", "Hakumen", "Nu", "Tsubaki", "Hazama", "Mu", "Makoto", "Valkenhayn", "Platinum", "Relius", "Izayoi", "Amane", "Bullet", "Azrael", "Kagura", "Kokonoe", "Terumi", "Celica", "Lambda", "Hibiki", "Nine", "Naoto", "Izanami", "Susanoo", "Es", "Mai", "Jubei"],collections:[],directory:null,game:'D:\\SteamLibrary\\steamapps\\common\\BlazBlue Centralfiction',check:{installed:true,can_uninstall:true,message:'预览环境 · 组件已安装'},
+ models:[{key:'sample',name:'示例选手 A',char:0,versus:1,role:'Ragna',count:8},{key:'sample2',name:'示例选手 B',char:0,versus:1,role:'Ragna',count:8}],
+ replay:{name:'Ragna_vs_Jin.dat',chars:[0,1],roles:['Ragna','Jin'],rounds:[3539,5475,4325],key:'56e8e96a2400cfa3',technical:[true,true]},
+ gpu:{name:'NVIDIA 显卡示例',version:'12.8',mem:12},devices:[['cuda128','NVIDIA GPU   /   CUDA 12.8'],['cpu','CPU 处理器']],preferred:'cuda128',sizes:{cuda128:'CUDA 12.8 版约 3.6 GB。'},history:[{key:'demo',side:1,match:'Ragna / Jin',bot:'模拟分支',count:8,video:0,time:'示例报告'}],sources:[],video:true,job:{id:'',running:false,log:[]}};
+ paint()
+}else call('state');
+const loop=setInterval(()=>{if(!demo&&!busy)call('state')},1050);
+</script></body></html>

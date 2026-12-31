@@ -1,0 +1,3414 @@
+diff --git a/resource/replayai/replayai_train.py b/resource/replayai/replayai_train.py
+index 1bb1c3c..0a9acfe 100644
+--- a/resource/replayai/replayai_train.py
++++ b/resource/replayai/replayai_train.py
+@@ -184,6 +184,8 @@ def load(path):
+         brk = np.nonzero(~same)[0]
+         longest = int(np.diff(np.concatenate([[-1], brk, [len(same)]])).max()) - 1 if len(same) else 0
+         if longest <= 900 and n > WINDOW:
++            if review_opp is not None and (opp != review_opp or augmented):
++                fail('wrong_opponent: unexpected segment in single-matchup training')
+             out.append((fr, ext, -1 if augmented else index, mech, d[o - cs - 52 + 20:o - cs].split(b'\0')[0].decode('ascii', 'replace'), obj))
+             COMBOS.append(combo)
+             VICTIMS.append(victim)
+@@ -194,7 +196,19 @@ def load(path):
+ 
+ t0 = time.time()
+ progress(0.0, 'reading the recordings')
++# Keep the ordinary IM trainer unchanged outside the dedicated review worker.
++# Enforce the floor after the trainer's own idle and length filters, before optimization.
++review_opp = None
++review_min = 5
++if os.environ.get('BBCF_IM_REVIEW_TRAIN') and 'BBCF_IM_REVIEW_OPPONENT' in os.environ:
++    review_opp = int(os.environ['BBCF_IM_REVIEW_OPPONENT'])
++    review_min = int(os.environ['BBCF_IM_REVIEW_MINIMUM'])
++    if not (0 <= review_opp < 36 and 5 <= review_min <= 2000):
++        fail('invalid review matchup or replay minimum')
++    BASE_AUTO = None  # Do not initialize a single-matchup model from a pooled character model.
+ segs = load(os.path.join(BOT, 'frames.bin'))
++if review_opp is not None and len(segs) < review_min:
++    fail('review_too_few %d/%d' % (len(segs), review_min))
+ if len(segs) < 5:
+     fail('too few replays to train on (%d)' % len(segs))
+ names = {}
+diff --git a/src/Core/Automation.cpp b/src/Core/Automation.cpp
+index 8612bce..e213d63 100644
+--- a/src/Core/Automation.cpp
++++ b/src/Core/Automation.cpp
+@@ -249,6 +249,8 @@ void InstallGamePatches()
+ 	// (offline setups). Automation can ask for the same through "boot=N" in its flag file.
+ 	if (Settings::settingsIni.bootInto > g_bootInto)
+ 		g_bootInto = Settings::settingsIni.bootInto;
++	// A visible, single-file review render also starts at the menu. No dev automation.
++	if (GetEnvironmentVariableW(L"BBCF_IM_REVIEW_VIDEO", nullptr, 0) == 49) g_bootInto = 1;
+ 	// A Replay AI worker copy (BBCF_IM_WORKER=<n>, see BotBuilder::WorkerOnFrame) drives itself
+ 	// from the main menu and takes no commands: the shared block belongs to the main copy.
+ 	// It tells the copy that started it that it exists right away (BotFarm).
+diff --git a/src/Core/dllmain.cpp b/src/Core/dllmain.cpp
+index 4be2260..a7ac66f 100644
+--- a/src/Core/dllmain.cpp
++++ b/src/Core/dllmain.cpp
+@@ -42,6 +42,17 @@ bool LoadOriginalDinputDll();
+ // Ensures the original dinput8.dll is loaded before the game calls our export.
+ static std::once_flag g_dinputInitOnce;
+ static bool g_cleanShutdown = false;
++// Keep ordinary Steam launches on the native DirectInput path. No setup or
++// replay work unless the local studio launched this particular process.
++static bool g_studioSession = false;
++static bool StudioRequested()
++{
++    const DWORD worker = GetEnvironmentVariableW(L"BBCF_IM_WORKER", nullptr, 0);
++    if (worker >= 2 && worker <= 8) return true;
++    if (GetEnvironmentVariableW(L"BBCF_IM_REVIEW_VIDEO", nullptr, 0) == 49) return true;
++    wchar_t flag[2] = {};
++    return GetEnvironmentVariableW(L"BBCF_IM_REVIEW_MANUAL", flag, 2) == 1 && flag[0] == L'1';
++}
+ 
+ static bool EnsureOriginalDinputLoaded()
+ {
+@@ -55,6 +66,8 @@ static bool EnsureOriginalDinputLoaded()
+ 
+ HRESULT WINAPI DirectInput8Create(HINSTANCE hinstHandle, DWORD version, const IID& r_iid, LPVOID* outWrapper, LPUNKNOWN pUnk)
+ {
++    if (!g_studioSession)
++        return EnsureOriginalDinputLoaded() ? orig_DirectInput8Create(hinstHandle, version, r_iid, outWrapper, pUnk) : E_FAIL;
+ 	ForceLog("[Init] Entered DirectInput8Create export");
+ 	// Build identity: MOD_VERSION_NUM only changes when someone remembers to bump it.
+ 	// BuildInfo.autogen.h is regenerated unconditionally on every build (BeforeBuild target,
+@@ -119,7 +132,7 @@ void BBCF_IM_Shutdown()
+ 
+ bool LoadOriginalDinputDll()
+ {
+-	if (Settings::settingsIni.dinputDllWrapper == "none" || Settings::settingsIni.dinputDllWrapper == "")
++	if (!g_studioSession || Settings::settingsIni.dinputDllWrapper == "none" || Settings::settingsIni.dinputDllWrapper == "")
+ 	{
+ 		char dllPath[MAX_PATH];
+ 		GetSystemDirectoryA(dllPath, MAX_PATH);
+@@ -282,7 +295,7 @@ DWORD WINAPI BBCF_IM_Start(HMODULE hModule)
+ 	LargeAddressAware::LogStatus();
+ 	LaaStress::LogSummary();
+ 	HighMemoryReserve::LogSummary();
+-	LaaExe::LogSummary();
++
+ 	ForceLog("[Init] Logging configured (generateDebugLogs=%d, urtReTrace=%d level=%d maxMB=%d backups=%d).\n",
+ 		Settings::settingsIni.generateDebugLogs,
+ 		urtReTraceEnabled ? 1 : 0,
+@@ -346,7 +359,7 @@ DWORD WINAPI BBCF_IM_Start(HMODULE hModule)
+         InstallCrashHandlers();
+         ForceLog("[Init] Crash handlers installed.\n");
+ 
+-	SaveDataSafety::FlushAttachLog();
++
+ 
+ 	logSettingsIni();
+ 	Settings::initSavedSettings();
+@@ -459,6 +472,8 @@ BOOL WINAPI DllMain(HMODULE hinstDLL, DWORD ul_reason_for_call, LPVOID lpReserve
+ 	{
+ 	case DLL_PROCESS_ATTACH:
+ 	{
++    g_studioSession = StudioRequested();
++    if (!g_studioSession) { DisableThreadLibraryCalls(hinstDLL); break; }
+ 	ForceLog("[Init] DllMain PROCESS_ATTACH begin");
+ 
+         DisableThreadLibraryCalls(hinstDLL);
+@@ -470,18 +485,12 @@ BOOL WINAPI DllMain(HMODULE hinstDLL, DWORD ul_reason_for_call, LPVOID lpReserve
+         if (!GameBuildGuard::IsSupported())
+         {
+                 ForceLog("[Init] Unsupported BBCF.exe build; mod stays inert");
+-                GameBuildGuard::StartUnsupportedBuildFlow();
+-                break;
+-        }
+ 
+-        // 4 GB mode (LaaExe.h): when BBCF.exe was just switched to or from the 4 GB flag, this
+-        // start ends at once and the game starts again, so none of the mod's init runs here.
+-        if (LaaExe::OnProcessAttach())
+-        {
+-                ForceLog("[Init] BBCF.exe switched for 4 GB mode; restarting the game");
+                 break;
+         }
+ 
++        // install_im prepares a local 4 GB copy when needed. Never toggle
++        // the original file or restart a worker through the updater here.
+         // On a large-address-aware exe, before the game creates its first D3DX effect.
+         LargeAddressAware::InstallD3DXEffectFlag();
+ 
+@@ -499,10 +508,7 @@ BOOL WINAPI DllMain(HMODULE hinstDLL, DWORD ul_reason_for_call, LPVOID lpReserve
+         InstallCrashHandlers();
+         ForceLog("[Init] Crash handlers installed in DllMain");
+ 
+-        // Before the game's WinMain runs, so a scheduled restore of the local save lands
+-        // before the game reads it, and this version's snapshot is taken before anything.
+-        SaveDataSafety::OnProcessAttach();
+-
++        // No restore or backup of the player's saves from Studio processes.
+ 	HANDLE hThread = CreateThread(nullptr, 0, (LPTHREAD_START_ROUTINE)BBCF_IM_Start, hinstDLL, 0, nullptr);
+ 	if (!hThread)
+ 	{
+@@ -520,7 +526,7 @@ BOOL WINAPI DllMain(HMODULE hinstDLL, DWORD ul_reason_for_call, LPVOID lpReserve
+ }
+ 
+                 case DLL_PROCESS_DETACH:
+-                        if (!GameBuildGuard::IsSupported() || LaaExe::IsRestartingProcess())
++                        if (!g_studioSession || !GameBuildGuard::IsSupported() || LaaExe::IsRestartingProcess())
+                         {
+                                 break;
+                         }
+diff --git a/src/D3D9EXWrapper/ID3D9EXWrapper_Device.cpp b/src/D3D9EXWrapper/ID3D9EXWrapper_Device.cpp
+index 7760e7f..7d60c09 100644
+--- a/src/D3D9EXWrapper/ID3D9EXWrapper_Device.cpp
++++ b/src/D3D9EXWrapper/ID3D9EXWrapper_Device.cpp
+@@ -11,7 +11,9 @@
+ #include "Core/Automation.h"
+ #include "Core/OfflineMode.h"
+ #include "Game/ReplayAi/ReplaySim.h"
++#include "Game/ReplayAi/ReviewCapture.inl"
+ #include "Game/ReplayAi/BotBuilder.h"
++#include "Game/ReplayAi/ReviewMovie.inl"
+ #include "Game/ReplayAi/BotRuntime.h"
+ #include "Core/ExitDiagnostics.h"
+ #include "Core/interfaces.h"
+@@ -441,7 +443,9 @@ HRESULT APIENTRY Direct3DDevice9ExWrapper::EndScene()
+ 	PerformanceMonitor::OnEndSceneBegin();
+ 	Automation::OnFrame();
+ 	OfflineMode::OnFrame();
++	ReviewCapture::OnFrame(m_Direct3DDevice9Ex);
+ 	ReplaySim::OnFrame();
++	ReviewMovie::OnFrame();
+ 	InstallSharedFileReadHook();
+ 	ReplayLibrary::Tick();
+ 	ReplayLinks::Tick();
+diff --git a/src/Game/ReplayAi/BotBuilder.cpp b/src/Game/ReplayAi/BotBuilder.cpp
+index 46ca614..45ac103 100644
+--- a/src/Game/ReplayAi/BotBuilder.cpp
++++ b/src/Game/ReplayAi/BotBuilder.cpp
+@@ -1,3 +1,6 @@
++#include "BotTrainer.h"
++#include "BotNet.h"
++#include "BotPipeline.h"
+ #include "BotBuilder.h"
+ #include "BotList.h"
+ #include "BotData.h"
+@@ -33,6 +36,13 @@
+ #include <thread>
+ #include <unordered_map>
+ 
++namespace BotTrainer
++{
++    int ReviewDevice();
++    std::wstring ReviewTrainingRoot();
++    std::string ReviewDeviceName();
++}
++
+ namespace BotBuilder
+ {
+ namespace
+@@ -2599,6 +2609,8 @@ bool FastFrames()
+ 	return enabled && Busy() && IntroRunning();
+ }
+ 
++#include "ReviewTraining.inl"
++
+ void WorkerOnFrame()
+ {
+ 	// A hidden copy started by another copy's build (BotFarm): waits for the menus, joins the
+@@ -2681,6 +2693,7 @@ void WorkerOnFrame()
+ 		TerminateProcess(GetCurrentProcess(), 0);
+ 	}
+ 	BotFarm::HeadlessTick();   // hidden and muted for good: the game shows its window again by itself
++	if (ReviewTrainingTick(worker)) return;
+ 	if (started)
+ 	{
+ 		if (!Busy())
+diff --git a/src/Game/ReplayAi/BotEval.cpp b/src/Game/ReplayAi/BotEval.cpp
+index eb1ac93..5866db9 100644
+--- a/src/Game/ReplayAi/BotEval.cpp
++++ b/src/Game/ReplayAi/BotEval.cpp
+@@ -36,6 +36,13 @@ namespace
+ 	// copy that split a test over several copies sees how far each share is (BotBuilder).
+ 	std::wstring g_donePath;
+ 	int g_replaysDone = 0;
++	// Only the dedicated offline review jobs use the extra completion receipt.
++	// refscan records original states, cfscan evaluates the installed bot.
++	bool g_reviewJob = false;
++	bool g_adaptiveReview = false;
++	bool g_probeJob = false;  // deterministic inputs in an offline review worker only
++	int g_reviewSoftEnd = 60;
++	int g_reviewRestores = 0, g_reviewBad = 0, g_reviewNet = 0;
+ 	void WriteDone(bool closed = false)
+ 	{
+ 		FILE* f = nullptr;
+@@ -43,6 +50,8 @@ namespace
+ 		{
+ 			// "<done> <of> pid <pid>", then " end" once the log is closed (the share is over, however it ended)
+ 			fprintf(f, "%d %d pid %lu%s\n", g_replaysDone, (int)g_plan.jobs.size(), GetCurrentProcessId(), closed ? " end" : "");
++			if (closed && g_reviewJob)
++				fprintf(f, g_probeJob ? "BBPROBE1 %d %d %d\n" : g_adaptiveReview ? "BBSCAN2 %d %d %d\n" : "BBSCAN1 %d %d %d\n", g_reviewRestores, g_reviewBad, g_reviewNet);
+ 			fclose(f);
+ 		}
+ 	}
+@@ -112,7 +121,7 @@ namespace
+ 	// the life the round ended on.
+ 	char g_lastRow[1024] = {};
+ 	bool g_lastRowAct = false;
+-	void WriteKoRow(int selfHp, int oppHp)
++	void WriteKoRow(int selfHp, int oppHp, int barrier = 0)
+ 	{
+ 		if (!g_out || !g_lastRow[0] || !g_lastRowAct)
+ 			return;
+@@ -129,6 +138,12 @@ namespace
+ 		f[5] = std::to_string(atoi(f[5].c_str()) + 1);   // frame
+ 		f[9] = std::to_string(selfHp);
+ 		f[10] = std::to_string(oppHp);
++		if (g_probeJob && f.size() >= 22)
++		{
++			f[6] = "0";     // passive KO footer, not a second application of the final press
++			f[21] = "-1";
++			f.back() = std::to_string(barrier);
++		}
+ 		std::string row;
+ 		for (size_t i = 0; i < f.size(); ++i)
+ 			row += (i ? "," : "") + f[i];
+@@ -189,9 +204,15 @@ namespace
+ 			return;
+ 		g_saved = false;
+ 		if (g_snap && g_snap->load_snapshot_index(0))
++		{
+ 			++g_rewinds;
++			if (g_reviewJob) ++g_reviewRestores;
++		}
+ 		else
++		{
++			if (g_reviewJob) ++g_reviewBad;
+ 			LOG(1, "[BotEval] rewind failed\n");
++		}
+ 		for (auto o = g_overwritten.rbegin(); o != g_overwritten.rend(); ++o)
+ 			*o->first = o->second;   // backwards: a frame written twice gets its original back
+ 		g_overwritten.clear();
+@@ -313,6 +334,33 @@ namespace
+ 		return strncmp(a, "CmnActHit", 9) == 0 || strstr(a, "Down") || strstr(a, "Blowoff") || strstr(a, "Bound") || strstr(a, "Aomuke") ||
+ 			strstr(a, "Utsubuse") || strstr(a, "Slide") || strstr(a, "Crash") || strstr(a, "Fumi") || strstr(a, "Stagger") || strstr(a, "Kirimomi");
+ 	}
++	// Raw action strings are fixed-size buffers. Keep these signals independent of the
++	// trainer's plan flags: a recovery can begin with positive hitstun remaining.
++	int ReviewFlags(const CharData* c)
++	{
++		char a[33] = {};
++		for (int i = 0; i < 32 && c->currentAction[i]; ++i) a[i] = c->currentAction[i];
++		if (strncmp(a, "CmnAct", 6)) return 0;
++		if (strstr(a, "Ukemi")) return 2;
++		if (strstr(a, "Burst") || strstr(a, "LockReject")) return 8;
++		if (strstr(a, "GuardBreak") || strstr(a, "GuardCrush")) return 1;
++		if (strstr(a, "Guard")) return 4;
++		if (strstr(a, "LockWait")) return 16;
++		return HitReaction(a) && !strstr(a, "Jump") ? 1 : 0;
++	}
++
++	// An upper envelope, not the scoring rule. The offline pass cuts both
++	// traces independently at the first end of the exchange. Never enable
++	// the 'defend' lab, which would replace the other player's inputs.
++	bool ReviewStop(int age, const CharData* self, const CharData* opp)
++	{
++		if (!age) g_reviewSoftEnd = 60;
++		const bool blocking = self->blockstun > 0 || opp->blockstun > 0;
++		if (blocking) g_reviewSoftEnd = 120;
++		if (age < g_reviewSoftEnd || (blocking && age < 180)) return false;
++		return !((ReviewFlags(self) | ReviewFlags(opp)) & (1 | 16));
++	}
++
+ 	// still in the combo: hitstun left, and with truelock also in a hit reaction
+ 	bool OppLocked(const CharData* opp)
+ 	{
+@@ -942,6 +990,22 @@ namespace
+ 	}
+ }
+ 
++// One line per explicit action sequence. Keep the ordinary window line short
++// enough for the upstream plan reader even when testing 512 timings in a job.
++static bool ParseProbe(Window& window, const std::string& text)
++{
++	if (window.kind != "dfprobe" || window.frames < 1 || window.frames > 180 ||
++		text.size() != 2u * window.frames || !window.probe.empty()) return false;
++	auto digit = [](char c) { return c >= '0' && c <= '9' ? c-'0' : c >= 'a' && c <= 'f' ? c-'a'+10 : -1; };
++	for (size_t i = 0; i < text.size(); i += 2)
++	{
++		const int buttons = digit(text[i]), direction = digit(text[i+1]);
++		if (buttons < 0 || direction < 1 || direction > 9) return false;
++		window.probe.push_back((uint8_t)((buttons << 4) | direction));
++	}
++	return true;
++}
++
+ bool LoadPlan(const std::wstring& path, Plan& plan, std::string& error)
+ {
+ 	FILE* f = nullptr;
+@@ -953,6 +1017,9 @@ bool LoadPlan(const std::wstring& path, Plan& plan, std::string& error)
+ 	plan = Plan();
+ 	static char line[16384];
+ 	bool header = false;
++	bool probeMode = false, probeSyntax = true;
++	size_t probeCount = 0;
++	int seatCount = 0;
+ 	while (fgets(line, sizeof(line), f))
+ 	{
+ 		std::istringstream in(line);
+@@ -965,14 +1032,32 @@ bool LoadPlan(const std::wstring& path, Plan& plan, std::string& error)
+ 			if (first != "eval" || !(in >> steam >> plan.character >> plan.holdoutMod >> plan.holdoutRem >> plan.windowFrames))
+ 				break;
+ 			plan.steamId = steam;
++			std::string rest;
++			if (in >> rest) probeSyntax = false;
+ 			header = true;
+ 			continue;
+ 		}
++		if (first == "probe")
++		{
++			probeMode = true;
++			std::string text, rest;
++			if (plan.jobs.size() != 1 || probeCount >= plan.jobs[0].windows.size() ||
++				!(in >> text) || (in >> rest) || !ParseProbe(plan.jobs[0].windows[probeCount], text))
++			{
++				probeSyntax = false;
++				break;
++			}
++			++probeCount;
++			continue;
++		}
++		if (probeCount) probeSyntax = false;
+ 		if (first == "seatside")
+ 		{
+ 			int s = -1;
+ 			if (in >> s && (s == 0 || s == 1))
+ 				plan.seatSide = s;
++			std::string rest;
++			if (++seatCount != 1 || plan.seatSide < 0 || (in >> rest)) probeSyntax = false;
+ 			continue;
+ 		}
+ 		if (first == "seat")
+@@ -980,8 +1065,11 @@ bool LoadPlan(const std::wstring& path, Plan& plan, std::string& error)
+ 			unsigned long long steam = 0;
+ 			if (in >> steam)
+ 				plan.seatSteamId = steam;
++			std::string rest;
++			if (++seatCount != 1 || !plan.seatSteamId || (in >> rest)) probeSyntax = false;
+ 			continue;
+ 		}
++		if (first == "opp" || first == "envaxis" || first == "envvar") probeSyntax = false;
+ 		if (first == "opp")
+ 		{
+ 			unsigned long long steam = 0;
+@@ -1017,6 +1105,9 @@ bool LoadPlan(const std::wstring& path, Plan& plan, std::string& error)
+ 			float value = 0;
+ 			if (in >> name >> value)
+ 			{
++				std::string rest;
++				if ((name != "rewind" && name != "realbot" && name != "seed" && name != "warm") ||
++					(in >> rest)) probeSyntax = false;
+ 				if (name == "rewind")
+ 					plan.rewind = value != 0;
+ 				else if (name == "augment")
+@@ -1060,16 +1151,24 @@ bool LoadPlan(const std::wstring& path, Plan& plan, std::string& error)
+ 				else
+ 					plan.tunables.emplace_back(name, value);
+ 			}
++			else probeSyntax = false;
+ 			continue;
+ 		}
+ 		PlanJob job;
++		if (first != "@0" || !plan.jobs.empty()) probeSyntax = false;
+ 		if (first.size() > 1 && first[0] == '@')
+ 		{
+ 			job.index = atoi(first.c_str() + 1);
+ 			if (!(in >> first))
++			{
++				probeSyntax = false;
+ 				continue;
++			}
+ 		}
+ 		job.filename = first;
++		if (first.size() != 21 || first[0] != 'L' || first.substr(17) != ".dat" ||
++			first.substr(1,16).find_first_not_of("0123456789abcdefABCDEF") != std::string::npos)
++			probeSyntax = false;
+ 		std::string token;
+ 		while (in >> token)
+ 		{
+@@ -1084,13 +1183,36 @@ bool LoadPlan(const std::wstring& path, Plan& plan, std::string& error)
+ 					w.frames = atoi(w.kind.c_str() + colon + 1);
+ 					w.kind.resize(colon);
+ 				}
++				if (w.kind == "dfprobe")
++				{
++					probeMode = true;
++					if (w.round < 1 || w.round > 5 || w.start < 1 || w.frames < 1 || w.frames > 180 ||
++						w.start > kFramesPerRound - w.frames || job.windows.size() >= 512 ||
++						token != std::to_string(w.round) + ":" + std::to_string(w.start) + ":dfprobe:" + std::to_string(w.frames))
++						probeSyntax = false;
++					if (!job.windows.empty())
++					{
++						const Window& last = job.windows.back();
++						if (last.round > w.round || (last.round == w.round && last.start > w.start)) probeSyntax = false;
++					}
++				}
++				else probeSyntax = false;
+ 				job.windows.push_back(w);
+ 			}
++			else probeSyntax = false;
+ 		}
+ 		if (!job.windows.empty())
+ 			plan.jobs.push_back(job);
+ 	}
++	const bool complete = !ferror(f) && feof(f);
+ 	fclose(f);
++	if (probeMode && (!complete || !probeSyntax || seatCount != 1 || plan.jobs.size() != 1 ||
++		!probeCount || probeCount != plan.jobs[0].windows.size() || !plan.rewind || !plan.realBot ||
++		plan.warm != 0 || plan.holdoutMod != 1 || plan.holdoutRem != -1 || plan.oppSteamId))
++	{
++		error = "invalid offline defense probe plan";
++		return false;
++	}
+ 	if (!header || plan.jobs.empty() || plan.holdoutMod <= 0 || plan.windowFrames <= 0)
+ 	{
+ 		error = "plan file has no header or no replays";
+@@ -1108,6 +1230,11 @@ bool Open(const std::wstring& planPath, const Plan& plan, std::string& error)
+ 		return false;
+ 	}
+ 	g_plan = plan;
++	const auto kind = !plan.jobs.empty() && !plan.jobs[0].windows.empty() ? plan.jobs[0].windows[0].kind : std::string();
++	g_probeJob = kind == "dfprobe";
++	g_adaptiveReview = g_probeJob || kind == "refauto" || kind == "cfauto";
++	g_reviewJob = g_adaptiveReview || kind == "refscan" || kind == "cfscan";
++	g_reviewRestores = g_reviewBad = g_reviewNet = 0;
+ 	g_donePath = planPath + L".done";
+ 	g_replaysDone = 0;
+ 	WriteDone();
+@@ -1154,7 +1281,8 @@ bool Open(const std::wstring& planPath, const Plan& plan, std::string& error)
+ 		BotRuntime::SetTunable("pickLog", 1);   // the options of every combo decision (the branch log)
+ 	fprintf(g_out, "job,file,window,kind,round,frame,bot,self_action,opp_action,self_hp,opp_hp,self_x,opp_x,self_y,opp_y,"
+ 		"self_hitstun,opp_hitstun,self_blockstun,opp_blockstun,used_input,table_prev,bot_input,self_od,opp_od,cost,switched,"
+-		"self_heat,opp_heat,own_obj,own_obj_flags,plan,pick_next,obj_x,obj_y,obj_count,self_facing_left,src_file,src_frame,src_case,route_left,opp_atime,opp_hitstop,own_obj_dx,own_obj_hp,own_helper_dx,own_helper_dy,gauge0,gauge1,self_atime\n");
++		"self_heat,opp_heat,own_obj,own_obj_flags,plan,pick_next,obj_x,obj_y,obj_count,self_facing_left,src_file,src_frame,src_case,route_left,opp_atime,opp_hitstop,own_obj_dx,own_obj_hp,own_helper_dx,own_helper_dy,gauge0,gauge1,self_atime%s%s\n",
++		g_adaptiveReview ? ",self_reaction,opp_reaction,self_hits,opp_hits,self_combo_damage,opp_combo_damage" : "", g_probeJob ? ",self_barrier" : "");
+ 	return true;
+ }
+ 
+@@ -1215,6 +1343,14 @@ void BeginReplay(int jobIndex, int side)
+ 	g_active = g_out && jobIndex >= 0 && jobIndex < (int)g_plan.jobs.size();
+ 	g_job = jobIndex;
+ 	g_side = side;
++	g_lastRow[0] = 0;
++	g_lastRowAct = false;
++	if (g_active && g_reviewJob)
++	{
++		const int v = BotRuntime::GetHealth(0).networkVersion;
++		if (v <= 0 || (g_reviewNet && v != g_reviewNet)) ++g_reviewBad;
++		g_reviewNet = v;
++	}
+ 	if (g_active && g_plan.jobs[jobIndex].index >= 0)
+ 		jobIndex = g_plan.jobs[jobIndex].index;   // its place in the whole plan (a copy's share)
+ 	g_next = 0;
+@@ -1260,7 +1396,21 @@ void OnTick()
+ {
+ 	LARGE_INTEGER a, b;
+ 	QueryPerformanceCounter(&a);
++	const int restored = g_reviewRestores;
+ 	OnTickBody();
++	// Rewind restores the tick about to consume the first input. A second
++	// script at this same anchor has to claim it *now*, before the game
++	// advances. One additional pass is sufficient: all scripts have >=1 frame.
++	if (g_active && g_probeJob && g_reviewRestores != restored && !g_reviewBad && g_next)
++	{
++		const auto& windows = g_plan.jobs[g_job].windows;
++		if (g_next < windows.size() && windows[g_next-1].round == windows[g_next].round &&
++			windows[g_next-1].start == windows[g_next].start)
++		{
++			OnTickBody();
++			if (!g_saved || !g_inWindow) ++g_reviewBad;
++		}
++	}
+ 	QueryPerformanceCounter(&b);
+ 	if (g_active)
+ 	{
+@@ -1294,6 +1444,15 @@ void OnTickBody()
+ 	}
+ 	if (*g_gameVals.pMatchState != MatchState_Fight)
+ 	{
++		// If the game left the fight on the killing blow, preserve its final HP.
++		if (g_reviewJob && g_lastRow[0] && g_lastRowAct && !g_inWindow &&
++			g_next < g_plan.jobs[g_job].windows.size() && (g_plan.jobs[g_job].windows[g_next].kind == "refscan" || g_plan.jobs[g_job].windows[g_next].kind == "refauto"))
++		{
++			const int h1 = g_interfaces.player1.GetData()->currentHP;
++			const int h2 = g_interfaces.player2.GetData()->currentHP;
++			if (h1 <= 0 || h2 <= 0) WriteKoRow(g_side ? h2 : h1, g_side ? h1 : h2);
++			g_lastRowAct = false;
++		}
+ 		// The bot ended the round inside a window: back to the recording before anything else runs.
+ 		// (2026-12-10: logged - the CSV has no row for the KO, so a kill looked like a combo cut short)
+ 		if (g_inWindow && g_saved)
+@@ -1304,7 +1463,7 @@ void OnTickBody()
+ 			{
+ 				LOG(1, "[BotEval] window %d ended the round: bot hp %d, opponent hp %d\n", (int)g_next,
+ 					(g_side ? p2 : p1)->currentHP, (g_side ? p1 : p2)->currentHP);
+-				WriteKoRow((g_side ? p2 : p1)->currentHP, (g_side ? p1 : p2)->currentHP);
++				WriteKoRow((g_side ? p2 : p1)->currentHP, (g_side ? p1 : p2)->currentHP, (g_side ? p2 : p1)->barrier);
+ 			}
+ 		}
+ 		if (g_saved && RepeatWindow())
+@@ -1402,9 +1561,26 @@ void OnTickBody()
+ 	int windowEnd = sameRound && w ? w->start + FramesOf(*w) : 0;
+ 	if (sameRound && w && g_plan.extend && g_inWindow && g_defending && g_extendGap <= 12 && frame >= windowEnd && frame < windowEnd + 360)
+ 		windowEnd = frame + 1;
+-	bool act = sameRound && frame >= w->start && frame < windowEnd && frame < kFramesPerRound;
++	const bool readOnlyReview = sameRound && g_reviewJob && (w->kind == "refscan" || w->kind == "refauto");
++	const bool autoEnd = sameRound && g_adaptiveReview && w->kind == "cfauto" && frame >= w->start &&
++		ReviewStop(frame - w->start, self, opp);
++	if (autoEnd) windowEnd = frame;
++	const bool probeEnd = g_probeJob && sameRound && g_saved && g_inWindow &&
++		(frame == windowEnd || self->currentHP <= 0 || opp->currentHP <= 0);
++	bool act = !probeEnd && !readOnlyReview && sameRound && frame >= w->start && frame < windowEnd && frame < kFramesPerRound;
+ 	if (act && !g_inWindow)
+ 	{
++		if (g_probeJob)
++		{
++			const int length = *(const int*)(manager + 8 + OFFSET_ReplayData_RoundLength + (w->round-1)*REPLAY_ROUND_RECORD_SIZE);
++			if (roundIndex != w->round - 1 || frame != w->start || windowEnd > length ||
++				(int)w->probe.size() != w->frames || self->currentHP <= 0 || opp->currentHP <= 0)
++			{
++				++g_reviewBad;
++				g_next = job.windows.size();
++				return;
++			}
++		}
+ 		// Each window's random draws from its own place in the plan (2026-11-20): the per-replay seed
+ 		// alone was not enough, because the runtime mixes the clock into its random state when it takes
+ 		// a side (live fights should differ), so two runs of one test never played alike (94 of 109
+@@ -1433,6 +1609,7 @@ void OnTickBody()
+ 					g_selfRecording = false;
+ 				}
+ 				++g_saveFailures;
++				if (g_reviewJob) ++g_reviewBad;
+ 				++g_next;
+ 				act = false;
+ 			}
+@@ -1509,7 +1686,7 @@ void OnTickBody()
+ 	uint16_t* table = (uint16_t*)(manager + kInputTable) + (g_side + roundIndex * 2) * kFramesPerRound;
+ 	const uint16_t tablePrev = sameRound && frame > 0 && frame <= kFramesPerRound ? table[frame - 1] : 0;
+ 	// warm: away from the windows the bot does not watch; it starts fresh N frames before one
+-	const bool watch = !g_plan.envelope && (act || g_plan.warm <= 0 || (w && sameRound && frame >= w->start - g_plan.warm));
++	const bool watch = !g_probeJob && !g_plan.envelope && (act || g_plan.warm <= 0 || (w && sameRound && frame >= w->start - g_plan.warm));
+ 	if (watch && !g_watching)
+ 	{
+ 		BotRuntime::EvalReset();
+@@ -1518,6 +1695,8 @@ void OnTickBody()
+ 	}
+ 	g_watching = watch;
+ 	int input = -1;
++	if (g_probeJob && act)
++		input = w->probe[(size_t)(frame - w->start)];
+ 	if (watch)
+ 	{
+ 		LARGE_INTEGER a, b;
+@@ -1617,7 +1796,7 @@ void OnTickBody()
+ 		++g_nSkipped;
+ 	float cost = 0;
+ 	bool switched = false;
+-	BotRuntime::EvalLast(cost, switched);
++	if (!g_probeJob) BotRuntime::EvalLast(cost, switched);
+ 	if (act && EnvSearching())
+ 		EnvTick(self, opp);
+ 	if (act && (g_plan.augment || g_plan.envelope))
+@@ -1696,19 +1875,19 @@ void OnTickBody()
+ 		const uint16_t used = *(const uint16_t*)(base + ADDR_BattleSceneSingleton + OFFSET_BattleScene_InputSides + g_side * BATTLE_INPUT_SIDE_STRIDE);
+ 		uint32_t objAction = 0;
+ 		int objFlags = 0;
+-		BotRuntime::EvalLastObject(objAction, objFlags);
++		if (!g_probeJob) BotRuntime::EvalLastObject(objAction, objFlags);
+ 		uint32_t plan = 0, pickNext = 0;
+-		BotRuntime::EvalLastPlan(plan, pickNext);
++		if (!g_probeJob) BotRuntime::EvalLastPlan(plan, pickNext);
+ 		int objCount = 0;
+ 		const CharData* obj = g_plan.envelope ? OwnObject(self, opp, &objCount) : nullptr;
+ 		std::string srcFile;
+ 		int srcFrame = -1, srcCase = -1, routeLeft = -1;
+-		BotRuntime::EvalLastSource(srcFile, srcFrame, srcCase, routeLeft);
++		if (!g_probeJob) BotRuntime::EvalLastSource(srcFile, srcFrame, srcCase, routeLeft);
+ 		int objDx = 0, objHp = 0, helperDx = 0, helperDy = 0;
+-		BotRuntime::EvalLastObjectPlace(objDx, objHp, helperDx, helperDy);
++		if (!g_probeJob) BotRuntime::EvalLastObjectPlace(objDx, objHp, helperDx, helperDy);
+ 		int gauge0 = 0, gauge1 = 0;
+-		BotRuntime::EvalLastGauges(gauge0, gauge1);
+-		const int rowLen = snprintf(g_lastRow, sizeof(g_lastRow), "%d,%s,%d,%s,%d,%d,%d,%08X,%08X,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%u,%d,%d,%d,%.1f,%d,%d,%d,%08X,%d,%08X,%08X,%d,%d,%d,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
++		if (!g_probeJob) BotRuntime::EvalLastGauges(gauge0, gauge1);
++		int rowLen = snprintf(g_lastRow, sizeof(g_lastRow), "%d,%s,%d,%s,%d,%d,%d,%08X,%08X,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%u,%d,%d,%d,%.1f,%d,%d,%d,%08X,%d,%08X,%08X,%d,%d,%d,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
+ 			job.index >= 0 ? job.index : g_job, job.filename.c_str(), g_plan.repeat > 1 ? (int)g_next * 100 + (act ? g_repeatIndex : 0) : (int)g_next, w->kind.c_str(), round, frame, act ? 1 : 0,
+ 			BotData::HashAction(self->currentAction), BotData::HashAction(opp->currentAction),
+ 			self->currentHP, opp->currentHP, self->position_x, opp->position_x, self->position_y, opp->position_y,
+@@ -1717,14 +1896,33 @@ void OnTickBody()
+ 			self->heatMeter, opp->heatMeter, objAction, objFlags, plan, pickNext,
+ 			obj ? obj->position_x : 0, obj ? obj->position_y : 0, objCount, self->facingLeft ? 1 : 0,
+ 			srcFile.c_str(), srcFrame, srcCase, routeLeft, (int)opp->actionTimeNoHitstop, (int)opp->hitstop, objDx, objHp, helperDx, helperDy, gauge0, gauge1, (int)self->actionTimeNoHitstop);
++		if (g_adaptiveReview && rowLen > 0 && rowLen < (int)sizeof(g_lastRow))
++		{
++			const int prefix = rowLen - 1;  // replace the trailing newline
++			const int n = snprintf(g_lastRow + prefix, sizeof(g_lastRow) - prefix,
++				g_probeJob ? ",%d,%d,%d,%d,%d,%d,%d\n" : ",%d,%d,%d,%d,%d,%d\n",
++				ReviewFlags(self), ReviewFlags(opp), self->hitCount, opp->hitCount, self->comboDamage, opp->comboDamage, self->barrier);
++			rowLen = n > 0 ? prefix + n : -1;
++			if (rowLen <= 0 || rowLen >= (int)sizeof(g_lastRow)) ++g_reviewBad;
++		}
+ 		if (rowLen > 0 && rowLen < (int)sizeof(g_lastRow))
+ 		{
+ 			fputs(g_lastRow, g_out);
+-			g_lastRowAct = act;
++			g_lastRowAct = act || (readOnlyReview && self->currentHP > 0 && opp->currentHP > 0);
+ 		}
+ 		else
+ 			g_lastRow[0] = 0;
+ 	}
++	// A passive terminal row already contains the state after the final input.
++	// Restore here so that the next frame cannot overshoot another marker.
++	if ((autoEnd || probeEnd) && g_saved && g_inWindow)
++	{
++		++g_windowsRun;
++		g_inWindow = false;
++		++g_next;
++		Rewind();
++		return;
++	}
+ 	// The bot ended the round inside its window: back to the takeover now, before the game
+ 	// leaves the fight (the save state belongs to it).
+ 	// comboend: the combo is over (scored up to here), back to the takeover now
+diff --git a/src/Game/ReplayAi/BotEval.h b/src/Game/ReplayAi/BotEval.h
+index 0ec57c3..fab04e6 100644
+--- a/src/Game/ReplayAi/BotEval.h
++++ b/src/Game/ReplayAi/BotEval.h
+@@ -23,12 +23,13 @@ namespace BotEval
+ 		int start = 0;      // replay frame the bot takes over at
+ 		std::string kind;   // free label from the plan (neutral, combo, ...)
+ 		int frames = 0;     // how long the bot plays, 0 = the plan's window length ("round:start:kind:frames")
++		std::vector<uint8_t> probe; // dfprobe only, absolute direction + buttons for the selected seat
+ 	};
+ 
+ 	struct PlanJob
+ 	{
+ 		std::string filename;   // replay file in the cache
+-		std::vector<Window> windows;   // by round, at most one per round
++		std::vector<Window> windows;   // by round/start. Rewound defense probes may share an anchor
+ 		// Its place in the whole plan when this plan is one copy's share of it ("@<n> <file> ..."):
+ 		// the bot's random seed and the log's job column come from it, so a test split over
+ 		// several copies gives exactly the rows one copy would. -1 = its place in this plan.
+diff --git a/src/Game/ReplayAi/BotTrainer.cpp b/src/Game/ReplayAi/BotTrainer.cpp
+index 21d40de..4ba3133 100644
+--- a/src/Game/ReplayAi/BotTrainer.cpp
++++ b/src/Game/ReplayAi/BotTrainer.cpp
+@@ -23,8 +23,60 @@
+ 
+ namespace BotTrainer
+ {
++// Only a private Studio worker may select alternate tools. Regular UI uses stock settings.
++int ReviewDevice()
++{
++    static const int device = []() {
++        wchar_t mode[8] = {}, worker[8] = {}, task[8] = {};
++        if (GetEnvironmentVariableW(L"BBCF_IM_REVIEW_TRAIN", task, 8) != 6 ||
++            GetEnvironmentVariableW(L"BBCF_IM_WORKER", worker, 8) != 6 || wcscmp(task, worker) ||
++            GetEnvironmentVariableW(L"BBCF_IM_REVIEW_DEVICE", mode, 8) != 1) return 0;
++        return mode[0] >= L'1' && mode[0] <= L'3' ? mode[0] - L'0' : 0;
++    }();
++    return device;
++}
++
++std::wstring ReviewTrainingRoot()
++{
++    wchar_t separate[2] = {};
++    if (ReviewDevice() && GetEnvironmentVariableW(L"BBCF_IM_REVIEW_SEPARATE", separate, 2) == 1 && separate[0] == L'1')
++    {
++        if (ReviewDevice() == 3) return GamePathW(L"BBCF_IM\\ReplayAI\\TrainerCUDA128");
++        if (ReviewDevice() == 2) return GamePathW(L"BBCF_IM\\ReplayAI\\TrainerCUDA124");
++        return GamePathW(L"BBCF_IM\\ReplayAI\\TrainerCPU");
++    }
++    return GamePathW(L"BBCF_IM\\ReplayAI\\Trainer");
++}
++
+ namespace
+ {
++    // Official cp311 win_amd64 wheels and their SHA-256 from the PyTorch simple index.
++    // 2.6/cu124 predates Blackwell. Use the separate CUDA 12.8 build for sm_120.
++    const char* ReviewPackages(int device)
++    {
++        if (device == 3) return "numpy https://download-r2.pytorch.org/whl/cu128/torch-2.8.0%2Bcu128-cp311-cp311-win_amd64.whl#sha256=34c55443aafd31046a7963b63d30bc3b628ee4a704f826796c865fdfd05bb596";
++        if (device == 2) return "numpy https://download-r2.pytorch.org/whl/cu124/torch-2.6.0%2Bcu124-cp311-cp311-win_amd64.whl#sha256=6a1fb2714e9323f11edb6e8abf7aad5f79e45ad25c081cde87681a18d99c29eb";
++        return "numpy https://download-r2.pytorch.org/whl/cpu/torch-2.6.0%2Bcpu-cp311-cp311-win_amd64.whl#sha256=24c9d3d13b9ea769dd7bd5c11cfa1fc463fd7391397156565484565ca685d908";
++    }
++
++    // Runs inside the same interpreter as the embedded script, before any training.
++    // The worker also requires its DONE line to confirm the device used by the script.
++    std::wstring DeviceProbe(int device)
++    {
++        std::wstring command = L"import sys, torch, runpy; ";
++        if (device == 1)
++            return command + L"not torch.cuda.is_available() or sys.exit('CPU runtime expected'); print('BBDEVICE cpu processor'); ";
++        command += device == 3 ? L"expected='12.8'; profile='cuda128'; " : L"expected='12.4'; profile='cuda124'; ";
++        command += L"torch.version.cuda==expected or sys.exit('CUDA build mismatch'); "
++                   L"torch.cuda.is_available() or sys.exit('NVIDIA GPU or compatible driver unavailable'); "
++                   L"x=torch.ones((4,16,16),device='cuda',requires_grad=True); "
++                   L"r=torch.nn.GRU(16,16,2).cuda(); loss=r(x@x)[0].sum(); loss.backward(); "
++                   L"torch.cuda.synchronize(); torch.isfinite(loss).item() or sys.exit('CUDA test failed'); "
++                   L"print('BBDEVICE',profile,torch.cuda.get_device_name(0)); del r,x,loss; torch.cuda.empty_cache(); ";
++        return command;
++    }
++    std::string g_reviewDeviceName;
++
+ 	// What is fetched, and from where. Python's embeddable build is a plain zip from python.org;
+ 	// pip comes from the Python Packaging Authority's bootstrap script; numpy and torch from
+ 	// PyTorch's own package index (it carries their dependencies too), pinned to the version the
+@@ -42,7 +94,7 @@ namespace
+ 	std::atomic<bool> g_cancel{ false };
+ 	HANDLE g_job = nullptr;          // the running child process's job (guarded by g_mutex)
+ 
+-	std::wstring Root() { return GamePathW(L"BBCF_IM\\ReplayAI\\Trainer"); }
++	std::wstring Root() { return ReviewTrainingRoot(); }
+ 	std::wstring PythonExe() { return Root() + L"\\python\\python.exe"; }
+ 	std::wstring Marker() { return Root() + L"\\installed.ini"; }
+ 
+@@ -417,7 +469,8 @@ namespace
+ 		}
+ 
+ 		// The library itself. "--progress-bar raw" prints "Progress <bytes> of <bytes>" lines.
+-		const double expected = gpu ? kBytesGpu : kBytesCpu;
++		const int device = ReviewDevice();
++        const double expected = device == 3 ? 3500.0 * 1024 * 1024 : gpu ? kBytesGpu : kBytesCpu;
+ 		double finished = 0, current = 0, currentTotal = 0;
+ 		std::string what = "the training library";
+ 		auto onLine = [&](const std::string& line) {
+@@ -457,7 +510,8 @@ namespace
+ 		};
+ 		Set(0.06f, L("Downloading the training library..."));
+ 		code = Run(Quote(PythonExe()) + L" -m pip install --no-warn-script-location --progress-bar raw " +
+-			utf8_to_utf16(kPackages) + L" --index-url " + utf8_to_utf16(gpu ? kIndexGpu : kIndexCpu), onLine);
++			utf8_to_utf16(device ? ReviewPackages(device) : kPackages) + L" --index-url " +
++            utf8_to_utf16(device == 3 ? "https://download.pytorch.org/whl/cu128" : gpu ? kIndexGpu : kIndexCpu), onLine);
+ 		if (code != 0)
+ 		{
+ 			error = code == -2 ? "cancelled" : "the training library could not be installed: " + tail;
+@@ -465,7 +519,8 @@ namespace
+ 		}
+ 		Set(0.98f, L("Checking the training tools..."));
+ 		std::string check;
+-		code = Run(Quote(PythonExe()) + L" -c \"import numpy, torch; print('TOOLS', torch.__version__, torch.cuda.is_available())\"",
++		const std::wstring probe = device ? DeviceProbe(device) : L"";
++        code = Run(Quote(PythonExe()) + L" -c \"" + probe + L"import numpy, torch; print('TOOLS', torch.__version__, torch.cuda.is_available())\"",
+ 			[&check](const std::string& line) {
+ 				if (line.compare(0, 5, "TOOLS") == 0)
+ 					check = line;
+@@ -474,7 +529,8 @@ namespace
+ 			});
+ 		if (code != 0 || check.empty())
+ 		{
+-			error = code == -2 ? "cancelled" : "the training library does not start on this PC";
++			error = code == -2 ? "cancelled" : device > 1 ? "CUDA/GRU test failed. Check NVIDIA GPU, driver and CUDA build" :
++                "the training library does not start on this PC";
+ 			return false;
+ 		}
+ 		LOG(1, "[BotTrainer] installed (%s build): %s\n", gpu ? "graphics card" : "processor", check.c_str());
+@@ -514,12 +570,18 @@ namespace
+ 		// A bot with few replays starts from its character's base model when this PC has one
+ 		// (ReplayAI\\Base\\<character>.bin, replayai_pool.py): the trainer decides (--base-below).
+ 		const std::wstring base = L" --base-auto " + Quote(GamePathW(L"BBCF_IM\\ReplayAI\\Base"));
+-		const int code = Run(Quote(PythonExe()) + L" -u " + Quote(script) + L" " + Quote(bot) + extra + base, [&](const std::string& line) {
++		const int device = ReviewDevice();
++        std::string actual;
++        const std::wstring prefix = device ? L"-c \"" + DeviceProbe(device) +
++            L"runpy.run_path(sys.argv.pop(1),run_name='__main__')\" " : std::wstring();
++        const int code = Run(Quote(PythonExe()) + L" -u " + prefix + Quote(script) + L" " + Quote(bot) + extra + base, [&](const std::string& line) {
+ 			float fraction = 0;
+ 			int used = 0;
+ 			if (sscanf_s(line.c_str(), "PROGRESS %f %n", &fraction, &used) >= 1)
+ 				Set(fraction, line.substr(used));
+-			else if (line.compare(0, 6, "ERROR ") == 0)
++			else if (device && line.compare(0, 9, "BBDEVICE ") == 0)
++                actual = line.substr(9);
++            else if (line.compare(0, 6, "ERROR ") == 0)
+ 				error = line.substr(6);
+ 			else if (line.compare(0, 5, "DONE ") == 0)
+ 				summary = line.substr(5);
+@@ -536,10 +598,27 @@ namespace
+ 			error = "the training stopped: " + tail;
+ 		else if (code == 0 && summary.empty() && error.empty())
+ 			error = "the training ended without a result";
++        if (device && error.empty())
++        {
++            const char* tag = device == 3 ? "cuda128 " : device == 2 ? "cuda124 " : "cpu ";
++            if (actual.find(tag) != 0 || summary.find(device == 1 ? "(processor)" : "(graphics card)") == std::string::npos)
++                error = "training device not confirmed";
++            else
++            {
++                std::lock_guard<std::mutex> lock(g_mutex);
++                g_reviewDeviceName = actual;
++            }
++        }
+ 		return error.empty();
+ 	}
+ }
+ 
++std::string ReviewDeviceName()
++{
++    std::lock_guard<std::mutex> lock(g_mutex);
++    return g_reviewDeviceName;
++}
++
+ Status GetStatus()
+ {
+ 	std::lock_guard<std::mutex> lock(g_mutex);
+diff --git a/src/Game/ReplayAi/GhostPreview.inl b/src/Game/ReplayAi/GhostPreview.inl
+new file mode 100644
+index 0000000..43fa02b
+--- /dev/null
++++ b/src/Game/ReplayAi/GhostPreview.inl
+@@ -0,0 +1,495 @@
++// Included inside ReplaySim. Only the UI mailbox and published values are shared.
++// All character access, BotRuntime mutation and snapshot work stay on the game thread.
++namespace Preview
++{
++	constexpr int length = 120, capacity = 0x3840;
++	std::atomic<int> selected{-1}, watched{0}, remaining{0}, limit{0};
++	std::atomic<int> character1{-1}, character2{-1}, difference{-1};
++	std::atomic<bool> visible{false}, paused{false}, busy{false}, rewindBlocked{false};
++	constexpr const char* loadingText = "Loading the bot...";
++	std::atomic<const char*> message{"Pause the replay and choose a Ghost Bot."};
++	struct Command
++	{
++		int side = -2; // -2 unchanged, -1 off, 0 or 1 selected
++		int character = -1;
++		uint64_t key = 0;
++		int play = 0;
++	};
++	std::mutex mailbox;
++	Command pending;
++	std::atomic<bool> cancel{false};
++
++	int Character(int side)
++	{
++		return side == 0 ? character1.load() : side == 1 ? character2.load() : -1;
++	}
++
++	bool Queue(int side, uint64_t key, int character)
++	{
++		std::lock_guard<std::mutex> lock(mailbox);
++		if (busy || side < -1 || side > 1) return false;
++		difference = -1;
++		if (key && (!paused || !limit || character < 0 || Character(side) != character ||
++			!LargeAddressAware::HasLargeAddressSpace()))
++			return false;
++		pending = Command();
++		pending.side = side;
++		pending.key = key;
++		pending.character = character;
++		return true;
++	}
++
++	void Request(bool start)
++	{
++		std::lock_guard<std::mutex> lock(mailbox);
++		if (start)
++		{
++			if (!busy && !pending.key && paused && limit > 0) pending.play = 1;
++		}
++		else
++		{
++			pending.play = 0;
++			if (busy) cancel = true;
++		}
++	}
++
++	bool installed = false, returning = false, failed = false, invalidDecision = false;
++	int seat = -1, index = -1, previous = -1, anchor = -1, next = -1, idle = 0;
++	uint64_t model = 0, ownedKey = 0;
++	int ownedCharacter = -1;
++	CharData* actors[2] = {};
++	std::unique_ptr<SnapshotApparatus> snapshot;
++	// Check observable battle state in addition to the replay transport cursor.
++	// Avoid hashing raw character memory, which includes pointers and graphics state.
++	struct SideStamp
++	{
++		int x, y, hp, heat, actionTime, blockstun, hitstun, facing;
++		char action[32];
++		void Read(const CharData& p)
++		{
++			x = p.position_x; y = p.position_y; hp = p.currentHP; heat = p.heatMeter;
++			actionTime = p.actionTime; blockstun = p.blockstun; hitstun = p.hitstun;
++			facing = p.facingLeft;
++			std::memcpy(action, p.currentAction, sizeof(action));
++		}
++		bool Matches(const CharData& p) const
++		{
++			return x == p.position_x && y == p.position_y && hp == p.currentHP &&
++				heat == p.heatMeter && facing == p.facingLeft && actionTime == p.actionTime &&
++				blockstun == p.blockstun && hitstun == p.hitstun &&
++				std::strncmp(action, p.currentAction, sizeof(action)) == 0;
++		}
++	};
++	SideStamp savedActors[2] = {};
++	unsigned savedFrame = 0;
++	// A stored A/B run reuses the same save/restore path without touching a
++	// loaded bot, its observations or its RNG. Side -1 is normal live inference.
++	int storedSide = -1, storedLead = 0, storedCount = 0;
++	bool reference = false;
++	uint8_t scored[900] = {}; // Stored branches only. Manual preview retains length = 120.
++	int DrivingSide() { return storedSide >= 0 ? storedSide : seat; }
++
++	bool Available()
++	{
++		return installed && g_base && InReplayBattle() && !g_ignoreBattle && !g_leanTicks &&
++			!g_tickObserver && !g_startObserver && !g_preTick && !g_budgetMs &&
++			!BotBuilder::Busy() && !BotFarm::IsWorker() && !BotRuntime::GetSideDriver() &&
++			!BotRuntime::Active(1) && !UnlimitedPlaybackManager::Instance().IsReplayRecording() &&
++			!g_base[0x8F7758] && SnapshotApparatus::GetNetSessionKind() == -1;
++	}
++
++	bool Fighting()
++	{
++		return g_gameVals.pFrameCount && g_gameVals.pMatchState && *g_gameVals.pMatchState == MatchState_Fight &&
++			!g_interfaces.player1.IsCharDataNullPtr() && !g_interfaces.player2.IsCharDataNullPtr();
++	}
++
++	int Index() { return *reinterpret_cast<int*>(ReplayManager() + 0x64EDC); }
++
++	// Listed offline bot matches read a shifted round-one table (ReplayReadRedirect).
++	int InputIndex(int i, int f)
++	{
++		if (i < 0 || i >= 5 || Round() != i + 1 || f < 0 || f >= capacity) return -1;
++		if (i == 0 && g_pbMarked && (g_pbOffset < 0 || f < g_pbOffset)) return -1;
++		const int at = i == 0 && g_pbMarked ? f - g_pbOffset : f;
++		const int size = RoundLength(i + 1);
++		return size > 0 && size <= capacity && at < size ? at : -1;
++	}
++
++	int Window()
++	{
++		const int i = Index(), f = PlaybackFrame(), at = InputIndex(i, f);
++		if (at < 0) return 0;
++		return (std::min)(length, (std::min)(capacity - f, RoundLength(i + 1) - at));
++	}
++
++	void Publish()
++	{
++		const bool show = Available(), valid = show && Fighting() && !busy;
++		visible = show;
++		character1 = valid ? g_interfaces.player1.GetData()->charIndex : -1;
++		character2 = valid ? g_interfaces.player2.GetData()->charIndex : -1;
++		const bool stopped = valid && PlaybackState() == 1 && ReplayPauseHud::PlaybackState() == 1;
++		paused = stopped;
++		limit = stopped && !g_gameVals.isFrameFrozen && !failed ? Window() : 0;
++	}
++
++	bool SameActors()
++	{
++		return actors[0] && actors[1] && actors[0] == g_interfaces.player1.GetData() &&
++			actors[1] == g_interfaces.player2.GetData();
++	}
++
++	bool Ready(int side, const BotRuntime::Status& s)
++	{
++		if ((side != 0 && side != 1) || !s.steamId || s.state != BotRuntime::State_Ready)
++			return false;
++		return (side == 0 ? g_interfaces.player1.GetData() : g_interfaces.player2.GetData())->charIndex == s.character;
++	}
++
++	bool Matches(int side, const BotRuntime::Status& s)
++	{
++		return side == seat && s.steamId == model && SameActors() && index == Index() && Ready(side, s);
++	}
++
++	void Forget()
++	{
++		difference = -1;
++		watched = 0;
++		seat = previous = index = -1;
++		model = 0;
++		actors[0] = actors[1] = nullptr;
++	}
++
++	void ResetAt(int side, uint64_t key, int f)
++	{
++		Forget();
++		BotRuntime::EvalReset(0, 0);
++		actors[0] = g_interfaces.player1.GetData();
++		actors[1] = g_interfaces.player2.GetData();
++		seat = side;
++		index = Index();
++		model = key;
++		previous = f - 1; // the first live tick observes OR acts at f, never both
++	}
++
++	void DropOwned()
++	{
++		if (!ownedKey) return;
++		const auto s = BotRuntime::GetStatus(0);
++		const bool ours = s.steamId == ownedKey && s.character == ownedCharacter;
++		ownedKey = 0;
++		ownedCharacter = -1;
++		if (ours && !BotBuilder::Busy() && !BotRuntime::GetSideDriver() && !BotRuntime::Active(1))
++			BotRuntime::StopBot(0);
++	}
++
++	void Release(bool keep)
++	{
++		snapshot.reset();
++		if (storedSide >= 0) difference = -1;
++		storedSide = -1;
++		reference = false;
++		returning = false;
++		cancel = false;
++		remaining = 0;
++		idle = 0;
++		if (!keep) Forget();
++		busy = false;
++		Publish();
++	}
++
++	void Stop()
++	{
++		returning = true;
++		if (Available() && PlaybackState() == 0) ReplayPauseHud::SetPaused(true);
++	}
++
++	void Restore()
++	{
++		Stop();
++		// A different scene, worker or network session cannot use this saved state.
++		bool ok = Available() && snapshot && SameActors() && Index() == index &&
++			snapshot->check_if_valid(actors[0], actors[1]) && snapshot->load_snapshot_index(0);
++		if (ok && Available() && PlaybackState() == 0) ReplayPauseHud::SetPaused(true);
++		ok = ok && Available() && Fighting() && SameActors() && Index() == index &&
++			PlaybackFrame() == anchor && PlaybackState() == 1 && ReplayPauseHud::PlaybackState() == 1 &&
++			Round() == index + 1 && *g_gameVals.pFrameCount == savedFrame &&
++			savedActors[0].Matches(*actors[0]) && savedActors[1].Matches(*actors[1]);
++		const bool keep = ok && (storedSide >= 0 || Matches(seat, BotRuntime::GetStatus(0)));
++		if (keep && storedSide < 0) BotRuntime::EvalRestoreMemory(0, 1);
++		failed = !ok;
++		message = !ok ? "Restore failed. Exit the replay and reopen it." :
++			invalidDecision ? "Preview stopped. No valid Ghost input." :
++			storedSide >= 0 ? "Ready." : "Returned to the paused frame.";
++		LOG(1, "[GhostPreview] restore=%d round=%d anchor=%d ticks=%d memory=%d invalid=%d\n",
++			(int)ok, index + 1, anchor, next - anchor, (int)keep, (int)invalidDecision);
++		Release(keep);
++		// Release frees our slot first. OnUpdate can now rebuild a fresh rewind ring
++		// at the restored pause. A failed restore must never publish branch checkpoints.
++		if (ok) rewindBlocked = false;
++	}
++
++	void Choose(const Command& cmd)
++	{
++		const int side = cmd.side;
++		if (side == -2) return;
++		difference = -1;
++		if (side == -1)
++		{
++			selected = -1;
++			Forget();
++			DropOwned();
++			message = "Pause the replay and choose a Ghost Bot.";
++			return;
++		}
++		if (side != selected) Forget();
++		selected = side;
++		if (!cmd.key) return;
++		if (!paused || !limit || !Fighting() || !LargeAddressAware::HasLargeAddressSpace() ||
++			Character(side) != cmd.character || BotPipeline::GetStatus().active)
++		{
++			message = "Pause on a matching character to load a bot.";
++			return;
++		}
++		const auto s = BotRuntime::GetStatus(0);
++		if (s.steamId == cmd.key && s.character == cmd.character &&
++			(s.state == BotRuntime::State_Ready || s.state == BotRuntime::State_Loading))
++		{
++			message = s.state == BotRuntime::State_Ready ? "Ready." : loadingText;
++			return;
++		}
++		Forget();
++		BotRuntime::Use(cmd.key, cmd.character);
++		ownedKey = cmd.key;
++		ownedCharacter = cmd.character;
++		message = loadingText;
++	}
++
++	void Launch(int f, int ticks)
++	{
++		cancel = false;
++		busy = true;
++		snapshot.reset(new SnapshotApparatus());
++		if (!snapshot->ReserveSlots("ghost_preview", 1))
++		{
++			message = "No free snapshot slot.";
++			Release(true);
++			return;
++		}
++		// ReplayRewind uses the entire ring, bypassing the slot allocator.
++		rewindBlocked = true;
++		if (auto* r = g_interfaces.pReplayRewindManager)
++		{
++			r->rec = false;
++			if (r->snap_apparatus_replay_rewind)
++				r->snap_apparatus_replay_rewind->clear_count();
++			r->frame_checkpoints.clear();
++			r->frame_checkpoints_clipped.clear();
++			r->rewind_pos = 0;
++		}
++		savedFrame = *g_gameVals.pFrameCount;
++		savedActors[0].Read(*actors[0]);
++		savedActors[1].Read(*actors[1]);
++		if (!snapshot->save_snapshot_index(0))
++		{
++			message = "Cannot save preview state.";
++			Release(true);
++			return;
++		}
++		if (storedSide < 0) BotRuntime::EvalSaveMemory(0, 1);
++		anchor = next = f;
++		invalidDecision = false;
++		remaining = ticks;
++		if (!ReplayPauseHud::SetPaused(false))
++		{
++			message = "Replay pause changed. Try again.";
++			Release(true);
++			return;
++		}
++		paused = false;
++		limit = 0;
++		message = "Previewing Ghost Bot 0";
++		LOG(1, "[GhostPreview] start P%d round=%d anchor=%d ticks=%d history=%d\n",
++			DrivingSide() + 1, index + 1, anchor, ticks, watched.load());
++	}
++
++	bool StartStored(int side, const std::vector<uint8_t>& words, bool ghost, int ticks, int lead = 0, int tail = 0)
++	{
++		if (busy || failed || !Available() || !Fighting() || !paused || !limit ||
++			PlaybackState() != 1 || g_pbMarked || g_gameVals.isFrameFrozen ||
++			(side != 0 && side != 1) || words.empty() || words.size() > sizeof(scored) ||
++			lead < 0 || lead > 60 || tail < 0 || tail > 60 ||
++			ticks <= lead + tail || ticks > (int)sizeof(scored) + lead + tail ||
++			(ghost && ticks - lead - tail != (int)words.size()) ||
++			BotPipeline::GetStatus().active) return false;
++		const int i = Index(), f = PlaybackFrame();
++		if (InputIndex(i, f) < 0 || ticks > RoundLength(i + 1) - f || (int)words.size() > RoundLength(i + 1) - f) return false;
++		for (uint8_t w : words)
++			if ((w & 15) < 1 || (w & 15) > 9) return false;
++		storedSide = side;
++		storedLead = lead;
++		storedCount = ticks - lead - tail;
++		reference = !ghost;
++		if (ghost) std::memcpy(scored, words.data(), words.size());
++		index = i;
++		actors[0] = g_interfaces.player1.GetData();
++		actors[1] = g_interfaces.player2.GetData();
++		difference = -1;
++		Launch(f, ticks);
++		return busy;
++	}
++
++	void Start(const BotRuntime::Status& s)
++	{
++		difference = -1;
++		const int side = selected;
++		if (!paused || !limit || !Ready(side, s) || !Available() || PlaybackState() != 1 ||
++			!LargeAddressAware::HasLargeAddressSpace() || BotPipeline::GetStatus().active)
++		{
++			message = "Pause and select a ready bot for this character.";
++			return;
++		}
++		const int f = PlaybackFrame(), ticks = Window();
++		if (ticks < 1) return;
++		// Reuse contiguous observations only. A late bot starts with no invented history.
++		if (!Matches(side, s) || previous + 1 != f) ResetAt(side, s.steamId, f);
++		Launch(f, ticks);
++	}
++
++	void Pump()
++	{
++		Command cmd;
++		{
++			std::lock_guard<std::mutex> lock(mailbox);
++			cmd = pending;
++			pending = Command();
++		}
++		if (!InReplayBattle()) rewindBlocked = failed = false;
++		Publish();
++		if (busy)
++		{
++			if (!visible || !SameActors() || Index() != index)
++			{
++				message = "Preview lost its scene. Reopen the replay.";
++				failed = InReplayBattle();
++				Release(false);
++				if (!visible) { selected = -1; DropOwned(); }
++				return;
++			}
++			if (returning || cancel || PlaybackState() != 0 || !Fighting() ||
++				g_gameVals.isFrameFrozen || ++idle > 90) Restore();
++			return;
++		}
++		if (!visible)
++		{
++			selected = -1;
++			Forget();
++			DropOwned();
++			return;
++		}
++		Choose(cmd);
++		if (!Fighting() || selected < 0 || failed) { Forget(); return; }
++		const auto s = BotRuntime::GetStatus(0);
++		if (ownedKey && (ownedKey != s.steamId || ownedCharacter != s.character)) ownedKey = 0;
++		if (seat != -1 && (!Matches(selected, s) || previous + 1 != PlaybackFrame())) Forget();
++		if (s.state == BotRuntime::State_Ready && ownedKey && message.load() == loadingText)
++			message = "Ready.";
++		if (cmd.play == 1) Start(s);
++	}
++
++	struct Word
++	{
++		uint16_t* slot = nullptr;
++		uint16_t original = 0, sent = 0;
++		bool observed = false;
++		void Reset() { if (slot) { *slot = original; slot = nullptr; } }
++		~Word() { Reset(); }
++	};
++
++	void Before(Word& word)
++	{
++		if (failed || (!busy && (selected < 0 || !LargeAddressAware::HasLargeAddressSpace()))) return;
++		if (returning || cancel || !Available() || !Fighting() || PlaybackState() != 0 || g_gameVals.isFrameFrozen)
++		{
++			if (busy) Stop();
++			return;
++		}
++		const int side = selected, i = Index(), f = PlaybackFrame(), at = InputIndex(i, f);
++		if (busy && storedSide >= 0)
++		{
++			if (at < 0 || i != index || f != next || !SameActors() || remaining <= 0 ||
++				next < anchor || next - anchor >= storedLead + storedCount + 60) { Stop(); return; }
++			auto* p = reinterpret_cast<uint16_t*>(ReplayManager() + 0x8D4) + (2*i + storedSide)*capacity + at;
++			word.original = *p;
++			// Context belongs to the native replay, on both sides. Only the exact
++			// stored decision interval may override the controlled player's inputs.
++			const int branchFrame = next - anchor - storedLead;
++			if (reference || branchFrame < 0 || branchFrame >= storedCount)
++			{
++				word.observed = true;
++				word.sent = word.original & 255;
++			}
++			else
++			{
++				word.slot = p;
++				*p = word.sent = scored[branchFrame];
++			}
++			return;
++		}
++		const auto s = BotRuntime::GetStatus(0);
++		if (at < 0 || !Ready(side, s))
++		{
++			if (busy) Stop();
++			else Forget();
++			return;
++		}
++		const bool match = Matches(side, s);
++		if (!busy)
++		{
++			if (match && f == previous) return;
++			if (!match || f != previous + 1) ResetAt(side, s.steamId, f);
++			BotRuntime::EvalStep(actors[seat], actors[1-seat], false);
++			previous = f;
++			++watched;
++			difference = -1;
++			message = "Pause to preview.";
++			return;
++		}
++		if (!match || f != next || remaining <= 0) { Stop(); return; }
++		const int input = BotRuntime::EvalStep(actors[seat], actors[1-seat], true);
++		if (input < 0 || input > 255 || (input & 15) < 1 || (input & 15) > 9)
++		{
++			invalidDecision = true;
++			Stop();
++			return;
++		}
++		word.slot = reinterpret_cast<uint16_t*>(ReplayManager() + 0x8D4) + (2*i + side)*capacity + at;
++		word.original = *word.slot;
++		*word.slot = word.sent = static_cast<uint16_t>(input);
++	}
++
++	void After(Word& word)
++	{
++		if (!word.slot && !word.observed) return;
++		word.Reset();
++		idle = 0;
++		// Same input readback as BotEval (used_input). This probes the input, not
++		// whether the character could act on it during blockstun / hitstop.
++		if (Available() && SameActors() && Index() == index &&
++			(next == anchor || (difference < 0 && word.sent != (word.original & 255))))
++		{
++			const auto used = *reinterpret_cast<const uint16_t*>(g_base + ADDR_BattleSceneSingleton +
++				OFFSET_BattleScene_InputSides + DrivingSide() * BATTLE_INPUT_SIDE_STRIDE);
++			LOG(1, "[GhostPreview] slot=%d original=%u sent=%u used=%u cursorAfter=%d\n",
++				next, (unsigned)word.original, (unsigned)word.sent, (unsigned)used, PlaybackFrame());
++			(void)used;
++		}
++		++next;
++		if (difference < 0 && Available() && Index() == index && PlaybackFrame() == next &&
++			word.sent != (word.original & 255))
++			difference = ((next - anchor - 1) << 16) | ((word.original & 255) << 8) | word.sent;
++		if (--remaining == 0 || !Available() || !Fighting() || !SameActors() ||
++			Index() != index || PlaybackFrame() != next || PlaybackState() != 0 || cancel) Stop();
++	}
++}
+diff --git a/src/Game/ReplayAi/ReplaySim.cpp b/src/Game/ReplayAi/ReplaySim.cpp
+index b8742f3..62c868c 100644
+--- a/src/Game/ReplayAi/ReplaySim.cpp
++++ b/src/Game/ReplayAi/ReplaySim.cpp
+@@ -1,10 +1,25 @@
+ #include <intrin.h>
++#include "ReviewStore.h"
++#include <atomic>
++#include <cmath>
++#include <sstream>
++#include <locale>
++#include <mutex>
++#include <memory>
++#include "BotBuilder.h"
++#include "BotFarm.h"
++#include "BotPipeline.h"
++#include "Game/ReplayPauseHud.h"
++#include "Game/ReplayRewind/ReplayRewind.h"
++#include "Game/SnapshotApparatus/SnapshotApparatus.h"
++#include "Game/Playbacks/UnlimitedPlaybackManager.h"
+ #include "ReplaySim.h"
+ #include "BotRuntime.h"
+ #include "TickProfiler.h"
+ #include "Game/FrameStallWatchdog.h"
+ 
+ #include "Core/interfaces.h"
++#include "Core/LargeAddressAware.h"
+ #include "Core/Settings.h"
+ #include "Hooks/hooks_battle_input.h"
+ #include "Core/logger.h"
+@@ -190,8 +205,11 @@ namespace
+ 	volatile long g_extraTick = 0;
+ 	bool g_leanTicks = false;   // SetLeanTicks: a bot build is running
+ 
++	namespace Timeline { void Changed(); }
++
+ 	void OnReplayStart()
+ 	{
++		Timeline::Changed();
+ 		// What a bot build leaves out of its fast-forward (the Ghost Bots development notes "Recording speed, pushed
+ 		// further"), each byte-identical on 1,200 bench replays; a file in BBCF_IM\ReplayAI turns
+ 		// one back on, to compare: allsound.txt, matrices.txt, slowintros.txt.
+@@ -318,6 +336,23 @@ namespace
+ 		}
+ 	}
+ 
++#include "GhostPreview.inl"
++
++	bool ReadReviewFile(const std::string& key, std::string& data)
++	{
++		// key is produced internally by Timeline::Key, never provided by the file.
++		const auto path = GamePathW(L"BBCF_IM\\ReplayAI\\AutoReview\\" + ReviewStore(std::wstring(key.begin(), key.end())) + L".txt");
++		FILE* file = nullptr;
++		if (_wfopen_s(&file, path.c_str(), L"rb") != 0 || !file) return false;
++		std::unique_ptr<FILE, decltype(&fclose)> close(file, &fclose);
++		data.resize(ReviewMarker::MaxFileSize + 1);
++		const auto count = fread(&data[0], 1, data.size(), file);
++		data.resize(count);
++		return !ferror(file);
++	}
++
++#include "ReviewTimeline.inl"
++
+ 	void RunTick(void* scene, int present)
+ 	{
+ 		// A battle loaded on another stage (BotBuilder::PlayStage) runs the real stage's intro camera path
+@@ -329,13 +364,17 @@ namespace
+ 			if (cam[0xD4 / 4] & 0x10)
+ 				cam[0x100 / 4] = g_introCameraLength;
+ 		}
++		Preview::Word word;
++		Preview::Before(word);
+ 		g_frameTick(scene, present);
++		Preview::After(word);
++		Timeline::AfterTick();
+ 		++g_totalTicks;
+ 		{
+ 			const int phase = g_gameVals.pMatchState ? *g_gameVals.pMatchState : 7;
+ 			++g_phaseTicks[phase >= 0 && phase < 7 ? phase : 7];
+ 		}
+-		CheckDesync();
++		if (!Preview::busy) CheckDesync();
+ 		if (g_traceFile)
+ 			TraceTick();
+ 		if (g_tickObserver)
+@@ -447,13 +486,14 @@ namespace
+ 		}
+ 
+ 		++g_frames;
+-		const int budget = g_budgetMs;
++		const bool jumping = Timeline::Extra();
++		const int budget = jumping ? 9 : g_budgetMs;
+ 		if (budget > 0)
+ 		{
+ 			LARGE_INTEGER start, now;
+ 			QueryPerformanceCounter(&start);
+ 			const LONGLONG limit = g_qpf.QuadPart * budget / 1000;
+-			for (int i = 0; i < 2000 && CanRunExtraTick(); ++i)
++			for (int i = 0; i < 2000 && CanRunExtraTick() && (!jumping || Timeline::Extra()); ++i)
+ 			{
+ 				g_extraTick = 1;
+ 				RunTick(scene, 0);
+@@ -996,6 +1036,7 @@ void InstallGamePatches()
+ 	g_frameTick = (FrameTickFn)(g_base + ADDR_Battle_FrameTick);
+ 	// The patches run outside LOG: LOG skips its arguments when debug logs are off.
+ 	const bool tickPatched = PatchCall();
++	Preview::installed = tickPatched;
+ 	const bool drawPatched = PatchDrawLookup();
+ 	LOG(1, "[ReplaySim] frame tick redirect %s\n",
+ 		tickPatched ? "installed" : "NOT installed (call site does not match this build)");
+@@ -1020,8 +1061,64 @@ void InstallGamePatches()
+ 	LOG(1, "[ReplaySim] offline bot-match playback: %d of 2 replay input reads redirected\n", readOk);
+ }
+ 
++ReviewStatus GetReviewStatus()
++{
++	std::lock_guard<std::mutex> guard(Timeline::lock);
++	return Timeline::published;
++}
++bool ReviewSeek(uint64_t id, int round, int frame)
++{
++	Timeline::Command c;
++	c.action = Timeline::Command::Seek;
++	c.id = id;
++	c.round = round;
++	c.frame = frame;
++	return Timeline::Enqueue(c);
++}
++bool ReviewPlay(uint64_t id, int markerIndex, bool ghost)
++{
++	Timeline::Command c;
++	c.action = Timeline::Command::Play;
++	c.id = id;
++	c.marker = markerIndex;
++	c.ghost = ghost;
++	return Timeline::Enqueue(c);
++}
++void ReviewCancel()
++{
++	Timeline::Command c;
++	c.action = Timeline::Command::Cancel;
++	Timeline::Enqueue(c);
++}
++void ReviewReload()
++{
++	Timeline::Command c;
++	c.action = Timeline::Command::Reload;
++	c.id = GetReviewStatus().id;
++	Timeline::Enqueue(c);
++}
++
++bool PreviewBlocksRewind() { return Preview::rewindBlocked || Preview::busy || GetReviewStatus().seeking; }
++int PreviewDifference() { return Preview::difference; }
++bool PreviewBusy() { return Preview::busy; }
++bool PreviewVisible() { return Preview::visible; }
++bool PreviewPaused() { return Preview::paused; }
++int PreviewSide() { return Preview::selected; }
++int PreviewCharacter(int side) { return Preview::Character(side); }
++int PreviewLimit() { return Preview::limit; }
++bool PreviewLoad(int side, uint64_t key, int character)
++{
++	return key && character >= 0 && Preview::Queue(side, key, character);
++}
++int PreviewTicks() { return Preview::busy ? Preview::remaining.load() : Preview::watched.load(); }
++const char* PreviewMessage() { return Preview::message; }
++void PreviewSelect(int s) { Preview::Queue(s, 0, -1); }
++void PreviewRequest(bool start) { Preview::Request(start); }
++
+ void OnFrame()
+ {
++	Preview::Pump();
++	Timeline::Pump();
+ 	// The left battle is gone once its scene stops running (teardown). A chained replay builds
+ 	// the next battle without ever leaving game state 15, so the scene step is the signal.
+ 	if (g_ignoreBattle && g_base &&
+diff --git a/src/Game/ReplayAi/ReplaySim.h b/src/Game/ReplayAi/ReplaySim.h
+index a757e1c..967df1e 100644
+--- a/src/Game/ReplayAi/ReplaySim.h
++++ b/src/Game/ReplayAi/ReplaySim.h
+@@ -1,5 +1,8 @@
+ #pragma once
+ #include <string>
++#include <cstdint>
++#include <memory>
++#include <vector>
+ 
+ // Replay simulation turbo: runs extra battle ticks per displayed frame while a replay plays, so a
+ // replay's game state can be harvested much faster than real time (the replay-trained AI needs
+@@ -34,6 +37,53 @@ namespace ReplaySim
+ 	// Every rendered frame: notices a replay that ended (the tick redirect stops being called).
+ 	void OnFrame();
+ 
++	// Cached review points: game-thread state published to both overlay and recorder.
++	// Rounds start at 1, frame is the next input slot, sides and marker indices start at 0.
++	struct ReviewMarker
++	{
++		int round = 0, frame = 0, side = 0;
++		double rating = 0;
++		std::vector<uint8_t> ghost;
++		// Zero denotes a v1 marker, whose original and Ghost share one duration.
++		int originalFrames = 0;
++		int lead = 0, tailA = 0, tailB = 0;
++		bool context = false;
++		int Start() const { return frame - lead; }
++		int Core(bool asGhost) const { return asGhost || !originalFrames ? (int)ghost.size() : originalFrames; }
++		int Frames(bool asGhost) const { return lead + Core(asGhost) + (asGhost ? tailB : tailA); }
++		enum { MaxFrames = 900, MaxFileSize = 2 * 1024 * 1024 };
++	};
++	struct ReviewStatus
++	{
++		uint64_t id = 0;
++		int round = 0, frame = 0, markerIndex = -1, targetRound = 0, targetFrame = 0, played = 0;
++		bool tailEnded = false;
++		bool available = false, paused = false, seeking = false, playing = false, ghost = false, failed = false;
++		std::shared_ptr<const std::vector<ReviewMarker>> markers;
++		const char* message = "";
++	};
++	ReviewStatus GetReviewStatus();
++	bool ReviewSeek(uint64_t id, int round, int frame);
++	bool ReviewPlay(uint64_t id, int markerIndex, bool ghost);
++	void ReviewCancel();
++	void ReviewReload();
++
++	// Optional local Ghost preview. UI requests are processed by OnFrame.
++	bool PreviewBlocksRewind();
++	int PreviewDifference();
++	bool PreviewBusy();
++	bool PreviewVisible();
++	bool PreviewPaused();
++	int PreviewSide();
++	// Last game-thread snapshot, or -1/0 when unavailable. Load queues a request.
++	int PreviewCharacter(int side);
++	int PreviewLimit();
++	bool PreviewLoad(int side, uint64_t key, int character);
++	int PreviewTicks();
++	const char* PreviewMessage();
++	void PreviewSelect(int side);
++	void PreviewRequest(bool start);
++
+ 	// Milliseconds per displayed frame spent on extra ticks; 0 = off.
+ 	void SetBudgetMs(int ms);
+ 	int GetBudgetMs();
+diff --git a/src/Game/ReplayAi/ReviewCapture.h b/src/Game/ReplayAi/ReviewCapture.h
+new file mode 100644
+index 0000000..1ab4282
+--- /dev/null
++++ b/src/Game/ReplayAi/ReviewCapture.h
+@@ -0,0 +1,14 @@
++#pragma once
++#include <cstdint>
++struct IDirect3DDevice9;
++namespace ReviewCapture
++{
++    bool Busy();
++    void RequestBatch(uint64_t id, bool stream = false);
++    void Cancel();
++    bool Succeeded();
++    void Request(uint64_t id, int markerIndex);
++    const char* Message();
++    // Before the replay controller restores the anchor, before the overlay renders.
++    void OnFrame(IDirect3DDevice9* device);
++}
+diff --git a/src/Game/ReplayAi/ReviewCapture.inl b/src/Game/ReplayAi/ReviewCapture.inl
+new file mode 100644
+index 0000000..bc9d231
+--- /dev/null
++++ b/src/Game/ReplayAi/ReviewCapture.inl
+@@ -0,0 +1,290 @@
++// Called before the preview controller restores the last tick and before IM overlays.
++// A pair is published only after both branches return to the exact same pause.
++#include "Game/ReplayAi/ReviewCapture.h"
++#ifdef _WIN32
++#include "Game/ReplayAi/ReviewStore.h"
++#endif
++#include "Core/utils.h"
++#include <atomic>
++#include <mutex>
++#include <string>
++#include <vector>
++#include <cstdio>
++#include <algorithm>
++#include <cstring>
++
++namespace ReviewCapture {
++namespace {
++    using ReplaySim::ReviewStatus;
++    using ReplaySim::ReviewMarker;
++    enum Phase { Idle, Pending, Planning, Seeking, Waiting, Recording, Restoring, AwaitEncoder };
++    std::atomic<Phase> phase{Idle};
++    std::atomic<const char*> message{""};
++    std::mutex requestLock;
++    uint64_t replay = 0;
++    int which = -1, count = 0, stall = 0, actualTail[2] = {};
++    bool ghost = false;
++    std::atomic<bool> cancelled{false};
++    std::atomic<bool> succeeded{false};
++    std::vector<int> remaining;
++    ReviewMarker mark;
++    std::wstring staging, finalPath;
++    // Managed Studio jobs hand off exactly one published pair at a time.
++    bool streaming = false;
++    uint64_t phaseStarted = 0;
++    std::wstring ackPath, stopPath;
++    bool Signal(const std::wstring& path) {
++        const auto attr = GetFileAttributesW(path.c_str());
++        return attr != INVALID_FILE_ATTRIBUTES &&
++               !(attr & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT));
++    }
++    unsigned width = 0, height = 0;
++
++    struct Surface {
++        IDirect3DSurface9* p = nullptr;
++        ~Surface() { if (p) p->Release(); }
++    };
++    bool Write(const std::wstring& p, const void* bytes, size_t size) {
++        HANDLE h = CreateFileW(p.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
++            FILE_ATTRIBUTE_NORMAL, nullptr);
++        if (h == INVALID_HANDLE_VALUE) return false;
++        DWORD written = 0;
++        const bool ok = WriteFile(h, bytes, (DWORD)size, &written, nullptr) && written == size;
++        return CloseHandle(h) && ok;
++    }
++    bool Folder(const std::wstring& p) {
++        if (!CreateDirectoryW(p.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
++        auto attr = GetFileAttributesW(p.c_str());
++        return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) && !(attr & FILE_ATTRIBUTE_REPARSE_POINT);
++    }
++    bool Prepare() {
++        wchar_t name[96];
++        swprintf_s(name, L"%016llx", (unsigned long long)replay);
++#ifdef _WIN32
++        const std::wstring dirName=ReviewStore(name);
++#else
++        const std::wstring dirName=name;
++#endif
++        auto root = GamePathW(L"BBCF_IM\\ReplayAI");
++        if (!Folder(root) || !Folder(root += L"\\AutoReview") || !Folder(root += L"\\Captures") ||
++            !Folder(root += std::wstring(L"\\") + dirName)) return false;
++        swprintf_s(name, L"\\R%d-F%d", mark.round, mark.frame);
++        finalPath = root + name;
++        if (streaming) {
++            ackPath = root + L"\\.ok-" + (name + 1);
++            stopPath = root + L"\\.stop";
++            if (GetFileAttributesW(ackPath.c_str()) != INVALID_FILE_ATTRIBUTES ||
++                GetFileAttributesW(stopPath.c_str()) != INVALID_FILE_ATTRIBUTES) return false;
++        }
++        if (finalPath.size() > 192 || GetFileAttributesW(finalPath.c_str()) != INVALID_FILE_ATTRIBUTES) return false;
++        ULARGE_INTEGER available;
++        if (!GetDiskFreeSpaceExW(root.c_str(), &available, nullptr, nullptr) ||
++            available.QuadPart < 1ull * (mark.Frames(false) + mark.Frames(true)) * (1280*720*4 + 4096) + 134217728) return false;
++        staging = root + L"\\.partial-" + std::wstring(name + 1) + L"-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(GetTickCount64());
++        return CreateDirectoryW(staging.c_str(), nullptr) &&
++            CreateDirectoryW((staging + L"\\original").c_str(), nullptr) &&
++            CreateDirectoryW((staging + L"\\ghost").c_str(), nullptr);
++    }
++    bool Save(IDirect3DDevice9* d) {
++        Surface src, tmp, mem;
++        D3DSURFACE_DESC info{};
++        if (!d || FAILED(d->GetRenderTarget(0,&src.p)) || !src.p || FAILED(src.p->GetDesc(&info)) ||
++            (info.Format != D3DFMT_A8R8G8B8 && info.Format != D3DFMT_X8R8G8B8) ||
++            info.Width < 4 || info.Height < 4 || info.Width > 8192 || info.Height > 8192) return false;
++        const double scale = (std::min)(1.0, (std::min)(1280.0/info.Width,720.0/info.Height));
++        const unsigned w = (unsigned)(scale*info.Width)&~1u, h = (unsigned)(scale*info.Height)&~1u;
++        if (!w || !h || (width && (width!=w || height!=h))) return false;
++        width=w; height=h;
++        IDirect3DSurface9* input=src.p;
++        if (info.MultiSampleType != D3DMULTISAMPLE_NONE) {
++            if (FAILED(d->CreateRenderTarget(info.Width,info.Height,info.Format,D3DMULTISAMPLE_NONE,0,FALSE,&tmp.p,nullptr)) ||
++                FAILED(d->StretchRect(src.p,nullptr,tmp.p,nullptr,D3DTEXF_NONE))) return false;
++            input=tmp.p;
++        }
++        if (FAILED(d->CreateOffscreenPlainSurface(info.Width,info.Height,info.Format,D3DPOOL_SYSTEMMEM,&mem.p,nullptr)) ||
++            FAILED(d->GetRenderTargetData(input,mem.p))) return false;
++        std::vector<unsigned char> frame(54+4*w*h);
++        BITMAPFILEHEADER fh{}; BITMAPINFOHEADER ih{};
++        fh.bfType=0x4D42; fh.bfSize=(DWORD)frame.size(); fh.bfOffBits=54;
++        ih.biSize=40; ih.biWidth=w; ih.biHeight=-(LONG)h; ih.biPlanes=1; ih.biBitCount=32; ih.biSizeImage=w*h*4;
++        std::memcpy(frame.data(),&fh,14); std::memcpy(frame.data()+14,&ih,40);
++        D3DLOCKED_RECT lr{};
++        if (FAILED(mem.p->LockRect(&lr,nullptr,D3DLOCK_READONLY))) return false;
++        const bool ok=lr.pBits && lr.Pitch >= (int)info.Width*4;
++        if (ok) for(unsigned y=0;y<h;y++){
++            auto row=(const unsigned char*)lr.pBits+(size_t)(y*info.Height/h)*lr.Pitch;
++            auto dst=frame.data()+54+y*w*4;
++            if (w==info.Width) std::memcpy(dst,row,4*w);
++            else for(unsigned x=0;x<w;x++) std::memcpy(dst+4*x,row+4*(x*info.Width/w),4);
++        }
++        if (FAILED(mem.p->UnlockRect()) || !ok) return false;
++        wchar_t name[40];
++        swprintf_s(name,L"\\%ls\\%04d.bmp",ghost?L"ghost":L"original",count);
++        return Write(staging+name,frame.data(),frame.size());
++    }
++    bool Publish() {
++        char head[160];
++        if (mark.context)
++            sprintf_s(head,"BBPAIR 3 %016llx\n%d %d %d %d %d %d %d %d\n",(unsigned long long)replay,
++                mark.round,mark.frame,mark.side+1,mark.Core(true),mark.Core(false),mark.lead,actualTail[0],actualTail[1]);
++        else if (mark.originalFrames)
++            sprintf_s(head,"BBPAIR 2 %016llx\n%d %d %d %d %d\n",(unsigned long long)replay,
++                mark.round,mark.frame,mark.side+1,mark.Frames(true),mark.Frames(false));
++        else sprintf_s(head,"BBPAIR 1 %016llx\n%d %d %d %d\n",(unsigned long long)replay,
++            mark.round,mark.frame,mark.side+1,(int)mark.ghost.size());
++        std::string text=head;
++        const char* hex="0123456789abcdef";
++        for(auto b:mark.ghost) { text+=hex[b>>4]; text+=hex[b&15]; }
++        text+='\n';
++        return Write(staging+L"\\pair.txt",text.data(),text.size()) && MoveFileW(staging.c_str(),finalPath.c_str());
++    }
++    bool SameBranch(const ReviewMarker& m) {
++        return m.round==mark.round && m.frame==mark.frame && m.side==mark.side &&
++            m.originalFrames==mark.originalFrames && m.ghost==mark.ghost &&
++            m.context==mark.context && m.lead==mark.lead && m.tailA==mark.tailA && m.tailB==mark.tailB;
++    }
++    bool AtAnchor(const ReviewStatus& s) {
++        return s.paused && !s.seeking && !s.playing && s.available && !s.failed &&
++            s.id==replay && s.round==mark.round && s.frame==mark.Start();
++    }
++    void Abort(const char* why) {
++        if (phase==Seeking || phase==Waiting || phase==Recording || phase==Restoring) ReplaySim::ReviewCancel();
++        message=why; phase=Idle;
++    }
++    void Start(bool second) {
++        ghost=second; count=stall=0;
++        if (!ReplaySim::ReviewPlay(replay,which,ghost)) { Abort("Capture unavailable. Check the pause and try again."); return; }
++        message=ghost?"Capturing Ghost...":"Capturing original...";
++        phase=Waiting;
++    }
++    void Next(const ReviewStatus& s) {
++        if (remaining.empty()) {
++            succeeded=true;
++            message=streaming ? "All selected videos verified by Studio." :
++                "Pair(s) saved under ReplayAI/AutoReview/Captures. Run compare_video.py.";
++            phase=Idle; return;
++        }
++        phaseStarted=GetTickCount64();
++        which=remaining.back();remaining.pop_back();
++        mark=s.markers->at(which);stall=0;
++        if (AtAnchor(s)) {phase=Pending;return;}
++        if (!ReplaySim::ReviewSeek(replay,mark.round,mark.Start())) { Abort("Could not seek to marker.");return; }
++        phase=Seeking;message="Jumping to the next pair...";
++    }
++    void Plan(const ReviewStatus& s) {
++        const auto& rows=*s.markers;
++        remaining.clear();
++        for (int i=0;i<(int)rows.size();++i) {
++            const auto& m=rows[i];
++            if (!m.ghost.empty() && (m.round>s.round || (m.round==s.round &&
++                (m.Start()>s.frame || (m.Start()==s.frame && s.paused))))) remaining.push_back(i);
++        }
++        if (remaining.empty()) {Abort("No upcoming pairs. Reopen the replay from the start.");return;}
++        if (streaming) {
++            if (remaining.size()!=rows.size()) {
++                Abort("A requested start frame has already passed. Reopen the replay.");return;
++            }
++        } else {
++            // Manual in-game capture has no external consumer to release disk space.
++            std::stable_sort(remaining.begin(),remaining.end(),[&](int a,int b){return rows[a].rating>rows[b].rating;});
++            if (remaining.size()>3) remaining.resize(3);
++        }
++        std::sort(remaining.begin(),remaining.end(),[&](int a,int b){
++            if (rows[a].round!=rows[b].round) return rows[a].round>rows[b].round;
++            if (rows[a].Start()!=rows[b].Start()) return rows[a].Start()>rows[b].Start();
++            return rows[a].frame>rows[b].frame;
++        });
++        Next(s);
++    }
++    void Step(IDirect3DDevice9* device) {
++        if (phase==Idle) return;
++        if (cancelled) {Abort("Capture cancelled. Completed pairs kept.");return;}
++        if (streaming && GetTickCount64()-phaseStarted>540000ull) {
++            Abort(phase==AwaitEncoder ? "Studio did not acknowledge the video in time." : "Capture point timed out.");return;
++        }
++        auto s=ReplaySim::GetReviewStatus();
++        if (phase==Planning && s.available && !s.failed && s.id==replay && s.markers) {Plan(s);return;}
++        if (s.failed) { Abort(s.message && *s.message ? s.message : "Replay controller failed."); return; }
++        if (!s.available) { Abort("Replay theater unavailable during capture."); return; }
++        if (s.id!=replay) { Abort("Replay identity changed. Capture cancelled."); return; }
++        if (!s.markers || which<0 || which>=(int)s.markers->size()) {
++            Abort("Marker list unavailable during capture."); return;
++        }
++        const auto& m=s.markers->at(which);
++        if (phase==AwaitEncoder) {
++            // Stay responsive to rendering/cancellation while the exact anchor is paused.
++            if (!SameBranch(m) || !AtAnchor(s)) {Abort("Replay changed while encoding.");return;}
++            if (Signal(stopPath)) {Abort("Studio stopped the capture. Completed videos kept.");return;}
++            if (Signal(ackPath)) Next(s);
++            return;
++        }
++        if (phase==Seeking) {
++            if (!SameBranch(m) || ++stall>36000) {
++                Abort("Jump stalled or markers changed.");return;
++            }
++            if (!AtAnchor(s)) return;
++            phase=Pending;
++        }
++        if (phase==Pending) {
++            mark=m; width=height=0;
++            const size_t maxWords=m.originalFrames ? ReviewMarker::MaxFrames : 240;
++            if (m.ghost.empty() || m.ghost.size()>maxWords ||
++                m.originalFrames<0 || m.originalFrames>ReviewMarker::MaxFrames || !AtAnchor(s)) {Abort("Pause at a scored point first.");return;}
++            if (!Prepare()) {Abort("Check disk space and path. Existing pairs are not overwritten.");return;}
++            Start(false);return;
++        }
++        if (!SameBranch(m) || ++stall>150) {
++            Abort("Capture stalled or marker changed.");return;
++        }
++        if (phase==Restoring) {
++            if (s.played!=count) { Abort("Unexpected branch duration. No pair published.");return; }
++            if (s.playing) return;
++            if (!AtAnchor(s)) { Abort("Could not verify the return point. Reopen replay.");return; }
++            if (!ghost) {Start(true);return;}
++            if (!Publish()) {Abort("Could not finalize comparison.");return;}
++            if (streaming) {
++                phaseStarted=GetTickCount64();
++                message="Studio is verifying the video and releasing temporary frames...";
++                phase=AwaitEncoder;
++            } else Next(s);
++            return;
++        }
++        if (phase==Waiting && !s.playing) return;
++        phase=Recording;
++        if (!s.playing || s.ghost!=ghost || s.markerIndex!=which || s.round!=mark.round) {Abort("Capture interrupted. No pair published.");return;}
++        if (s.played==count) return;
++        if (s.played!=count+1 || s.frame!=mark.Start()+s.played || !Save(device)) {
++            Abort("Missing tick or unreadable render target. Use normal speed.");return;
++        }
++        stall=0;
++        ++count;
++        if (count==mark.Frames(ghost) || (mark.context && s.tailEnded)) {
++            const int tail=count-mark.lead-mark.Core(ghost);
++            if (tail<0 || tail>(ghost?mark.tailB:mark.tailA)) { Abort("Branch incomplete.");return; }
++            actualTail[ghost?1:0]=tail;
++            phase=Restoring;
++        }
++    }
++}
++bool Succeeded() { return phase==Idle && succeeded; }
++bool Busy() { return phase!=Idle; }
++const char* Message() { return message.load(); }
++void Cancel() { if (phase!=Idle) cancelled=true; }
++void RequestBatch(uint64_t id, bool stream) {
++    std::lock_guard<std::mutex> l(requestLock);
++    if (phase!=Idle || !id) return;
++    streaming=stream;phaseStarted=GetTickCount64();
++    replay=id;which=-1;cancelled=false;succeeded=false;
++    message=stream ? "Recording all selected points..." : "Selecting up to three points...";
++    phase=Planning;
++}
++void Request(uint64_t id,int index) {
++    std::lock_guard<std::mutex> l(requestLock);
++    if (phase!=Idle || !id || index<0) return;
++    streaming=false;remaining.clear();cancelled=false;succeeded=false;replay=id; which=index; message="Preparing pair...";phase=Pending;
++}
++void OnFrame(IDirect3DDevice9* device) {
++    if (phase==Idle) return;
++    try { Step(device); } catch (...) { Abort("Capture stopped due to an unexpected error."); }
++}
++}
+diff --git a/src/Game/ReplayAi/ReviewMovie.inl b/src/Game/ReplayAi/ReviewMovie.inl
+new file mode 100644
+index 0000000..209adc8
+--- /dev/null
++++ b/src/Game/ReplayAi/ReviewMovie.inl
+@@ -0,0 +1,87 @@
++// One visible render pass, requested only by scan.py --video. No arbitrary path or
++// shared automation channel. Replay identity is checked again inside the theater.
++namespace ReviewMovie {
++namespace {
++    enum class State { Off, Menu, Loading, Capturing };
++    struct Session {
++        State state=State::Off;
++        uint64_t id=0;
++        std::wstring source,receipt;
++        unsigned ready=0;
++        bool stream=false;
++        uint64_t start=0;
++        void Init() {
++            wchar_t key[49]={};
++            if (GetEnvironmentVariableW(L"BBCF_IM_REVIEW_VIDEO",key,49)!=48 || BotFarm::IsWorker()) return;
++            for (int i=0;i<48;++i) {
++                const wchar_t c=key[i];
++                int v=c>=L'0' && c<=L'9'? c-L'0' : c>=L'a' && c<=L'f'? c-L'a'+10 : -1;
++                if (v<0) return;
++                if (i<16) id=(id<<4)|v;
++            }
++            if (!id) return;
++            const auto ai=GamePathW(L"BBCF_IM\\ReplayAI");
++            source=ai+L"\\Cache\\L"+std::wstring(key+16,16)+L".dat";
++            receipt=ai+L"\\AutoReview\\"+std::wstring(key+32,16)+L".video";
++            if (GetFileAttributesW(receipt.c_str())!=INVALID_FILE_ATTRIBUTES) return;
++            wchar_t mode[2]={},store[2]={};
++            stream=GetEnvironmentVariableW(L"BBCF_IM_REVIEW_STREAM",mode,2)==1 && mode[0]==L'1' &&
++                   GetEnvironmentVariableW(L"BBCF_IM_REVIEW_STORE",store,2)==1 && store[0]==L'1';
++            state=State::Menu;
++            start=GetTickCount64();
++        }
++        void Finish(const char* reason) {
++            state=State::Off;
++            const auto line=reason?std::string("ERROR ")+reason+"\n":std::string("OK\n");
++            ReviewCapture::Write(receipt,line.data(),line.size());
++        }
++        void Step() {
++            if (state==State::Off) return;
++            // The Studio session can exceed nine minutes in total. ReviewCapture
++            // applies its own deadline to each individual capture and each encoder wait.
++            if (!(stream && state==State::Capturing) &&
++                GetTickCount64()-start> (state==State::Capturing ? 540000ull : 120000ull)) {
++                if (state==State::Capturing) ReviewCapture::Cancel();
++                Finish("timeout");return;
++            }
++            if (state==State::Menu) {
++                std::string error;
++                if (BotBuilder::Busy()) {Finish("builder busy");return;}
++                if (!BotBuilder::CanStartHere(error)) {ready=0;return;}
++                if (++ready<120) return;
++                if (!BotBuilder::WatchReplay(source,error)) {Finish("theater unavailable");return;}
++                state=State::Loading;return;
++            }
++            if (state==State::Loading) {
++                const auto s=ReplaySim::GetReviewStatus();
++                if (!s.available || !s.id) return;
++                if (s.id!=id || s.failed || !s.markers || s.markers->empty()) {Finish("wrong replay or no markers");return;}
++                if (s.seeking || s.playing || ReviewCapture::Busy()) {Finish("replay already in use");return;}
++                ReviewCapture::RequestBatch(id,stream);
++                state=State::Capturing;return;
++            }
++            if (!ReviewCapture::Busy()) {
++                if (ReviewCapture::Succeeded()) { Finish(nullptr);return; }
++                std::string error=ReviewCapture::Message();
++                const auto s=ReplaySim::GetReviewStatus();
++                if (s.targetRound>0) {
++                    error+=" [target R"+std::to_string(s.targetRound)+"-F"+std::to_string(s.targetFrame)+
++                           ", cursor R"+std::to_string(s.round)+"-F"+std::to_string(s.frame)+"]";
++                }
++                Finish(error.c_str());
++            }
++        }
++    };
++}
++void OnFrame() {
++    static Session run;
++    static bool first=true;
++    try {
++        if (first) {first=false;run.Init();}
++        run.Step();
++    } catch (...) {
++        run.state=State::Off;
++        ReviewCapture::Cancel();
++    }
++}
++}
+diff --git a/src/Game/ReplayAi/ReviewStore.h b/src/Game/ReplayAi/ReviewStore.h
+new file mode 100644
+index 0000000..d90e9bf
+--- /dev/null
++++ b/src/Game/ReplayAi/ReviewStore.h
+@@ -0,0 +1,14 @@
++#pragma once
++#include <Windows.h>
++#include <string>
++// Every Studio render gets its own marker sheet and BMP directory, so the
++// second bot tested against the same recording cannot reuse the first clip.
++inline std::wstring ReviewStore(const std::wstring& replay) {
++    wchar_t value[49]={};
++    if(GetEnvironmentVariableW(L"BBCF_IM_REVIEW_VIDEO",value,49)!=48 ||
++       GetEnvironmentVariableW(L"BBCF_IM_REVIEW_STORE",nullptr,0)!=2) return replay;
++    const std::wstring token(value,48);
++    if(token.compare(0,16,replay)!=0 || token.find_first_not_of(L"0123456789abcdef")!=std::wstring::npos)
++        return replay;
++    return L"job-"+token.substr(32);
++}
+diff --git a/src/Game/ReplayAi/ReviewTimeline.inl b/src/Game/ReplayAi/ReviewTimeline.inl
+new file mode 100644
+index 0000000..b2e6ee4
+--- /dev/null
++++ b/src/Game/ReplayAi/ReviewTimeline.inl
+@@ -0,0 +1,414 @@
++// Included beside GhostPreview.inl. Game thread owns live state and file selection.
++// Overlay and capture threads only see immutable lists plus a published cursor.
++namespace Timeline
++{
++	using Points = std::vector<ReviewMarker>;
++	static_assert(sizeof(Preview::scored) == ReviewMarker::MaxFrames, "Scored input capacity mismatch");
++	struct Command
++	{
++		enum Action { None, Seek, Play, Cancel, Reload } action = None;
++		uint64_t id = 0;
++		int round = 0, frame = 0, marker = -1;
++		bool ghost = false;
++	};
++	std::mutex lock;
++	Command pending;
++	ReviewStatus live, published;
++	uint64_t generation = 0, loaded = 0;
++	int idle = 0, transitionFrames = 0;
++	// The scene advances its round before the replay manager necessarily resets
++	// the input index and cursor. Never compare those mixed clocks to a marker.
++	bool revalidate = false;
++	bool dropped = false;
++	int requestedTicks = 0;
++
++	void Changed() { ++generation; }
++
++	// FNV-1a over the two characters, number of rounds and each round's length
++	// and two contiguous little-endian input streams. Not an authenticity check.
++	uint64_t Identity()
++	{
++		const unsigned char* manager = reinterpret_cast<const unsigned char*>(ReplayManager());
++		const auto* header = manager + 8;
++		uint64_t hash = 14695981039346656037ull;
++		auto add = [&hash](const unsigned char* src, size_t bytes) {
++			for (size_t i = 0; i < bytes; ++i) hash = (hash ^ src[i]) * 1099511628211ull;
++		};
++		auto get = [header](int at) {
++			uint32_t n;
++			std::memcpy(&n, header + at, sizeof(n));
++			return n;
++		};
++		const uint32_t count = get(0x840);
++		if (!count || count > 5 || get(0x230) >= 36 || get(0x234) >= 36) return 0;
++		add(header + 0x230, 8);
++		add(header + 0x840, 4);
++		for (uint32_t r = 0; r < count; ++r)
++		{
++			const int off = 0x488 + r*0xA0;
++			const uint32_t n = get(off);
++			if (!n || n > Preview::capacity) return 0;
++			add(header + off, 4);
++			for (int side = 0; side < 2; ++side)
++				add(manager + 0x8D4 + (r*2 + side)*Preview::capacity*2, n*2);
++		}
++		return hash;
++	}
++
++	std::string Key(uint64_t id)
++	{
++		std::string s(16, '0');
++		for (int k = 15; k >= 0; --k, id >>= 4) s[k] = "0123456789abcdef"[id & 15];
++		return s;
++	}
++
++	bool InRange(int r, int f)
++	{
++		if (r < 1 || r > 5 || f < 0 || f >= Preview::capacity) return false;
++		int count = 0;
++		std::memcpy(&count, ReplayManager() + 8 + 0x840, sizeof(count));
++		return r <= count && f < RoundLength(r);
++	}
++
++	int Digit(char c)
++	{
++		if (c >= '0' && c <= '9') return c - '0';
++		return c >= 'a' && c <= 'f' ? 10 + c - 'a' : -1;
++	}
++
++	bool Parse(const std::string& text, const std::string& key, Points& out)
++	{
++		if (text.size() > ReviewMarker::MaxFileSize || text.find('\0') != std::string::npos) return false;
++		std::istringstream file(text);
++		std::string line, extra;
++		if (!std::getline(file, line) || line.size() > 64) return false;
++		if (!line.empty() && line.back() == '\r') line.pop_back();
++		const bool v3 = line == "BBREVIEW 3 " + key;
++		const bool v2 = v3 || line == "BBREVIEW 2 " + key;
++		if (!v2 && (line != "BBREVIEW 1 " + key || text.size() > 320*1024)) return false;
++		Points rows;
++		while (std::getline(file, line))
++		{
++			if (line.size() > (v2 ? 2048u : 640u) || rows.size() >= 512) return false;
++			std::istringstream row(line);
++			row.imbue(std::locale::classic());
++			ReviewMarker m;
++			if (!(row >> m.round >> m.frame >> m.side >> m.rating) || !InRange(m.round, m.frame) ||
++				(m.side != 0 && m.side != 1) || !std::isfinite(m.rating) ||
++				m.rating < 0.0 || m.rating > 100.0) return false;
++			std::string words;
++			if (row >> words)
++			{
++				if (v2)
++				{
++					std::string duration;
++					if (!(row >> duration) || duration.find_first_not_of("0123456789") != std::string::npos) return false;
++					for (char c : duration)
++					{
++						m.originalFrames = m.originalFrames * 10 + (c - '0');
++						if (m.originalFrames > ReviewMarker::MaxFrames) return false;
++					}
++					if (!m.originalFrames || m.originalFrames > RoundLength(m.round) - m.frame) return false;
++				}
++				if (v3)
++				{
++					auto readFrames = [&row](int& value) {
++						std::string token;
++						if (!(row >> token) || token.size() > 2 || token.find_first_not_of("0123456789") != std::string::npos) return false;
++						for (char c : token) value = value * 10 + c - '0';
++						return value <= 60;
++					};
++					m.context = true;
++					if (!readFrames(m.lead) || !readFrames(m.tailA) || !readFrames(m.tailB) ||
++						m.Start() < 1 || m.originalFrames + m.tailA > RoundLength(m.round) - m.frame ||
++						(int)(words.size()/2) + m.tailB > RoundLength(m.round) - m.frame) return false;
++				}
++				if ((row >> extra) || (words.size() % 2) || words.size() > (v2 ? 2u * ReviewMarker::MaxFrames : 480u) ||
++					(int)(words.size()/2) > RoundLength(m.round) - m.frame) return false;
++				for (size_t i = 0; i < words.size(); i += 2)
++				{
++					const int hi = Digit(words[i]), lo = Digit(words[i+1]);
++					if (hi < 0 || lo < 1 || lo > 9) return false;
++					m.ghost.push_back(static_cast<uint8_t>(16*hi + lo));
++				}
++			}
++			else if (v2) return false;
++			rows.push_back(std::move(m));
++		}
++		out.swap(rows);
++		return true;
++	}
++
++	void Load(uint64_t id)
++	{
++		live = ReviewStatus();
++		live.id = id;
++		loaded = generation;
++		if (!id) return;
++		const std::string key = Key(id);
++		std::string data;
++		auto points = std::make_shared<Points>();
++		if (!ReadReviewFile(key, data))
++			live.message = "No local markers for this replay.";
++		else if (!Parse(data, key, *points))
++		{
++			live.failed = true;
++			live.message = "Invalid markers or replay mismatch.";
++		}
++		else
++		{
++			live.markers = points;
++			live.message = points->empty() ? "No review points." : "";
++		}
++	}
++
++	bool Available()
++	{
++		return g_inReplay && Preview::Available() && !g_pbMarked && !g_desyncRound && !Preview::failed;
++	}
++
++	void Publish()
++	{
++		if (live.id)
++		{
++			live.available = Available();
++			live.paused = live.available && PlaybackState() == 1;
++			if (live.available)
++			{
++				live.round = Round();
++				live.frame = PlaybackFrame();
++			}
++		}
++		std::lock_guard<std::mutex> guard(lock);
++		published = live;
++	}
++
++	bool Enqueue(const Command& c)
++	{
++		std::lock_guard<std::mutex> guard(lock);
++		if (c.action == Command::Cancel)
++		{
++			if (published.playing) Preview::Request(false);
++			pending = c;
++			return true;
++		}
++		if (pending.action != Command::None || !published.available || published.id != c.id ||
++			published.seeking || published.playing || Preview::busy) return false;
++		if (c.action == Command::Play)
++		{
++			if (!published.paused || !published.markers || c.marker < 0 ||
++				c.marker >= (int)published.markers->size()) return false;
++			const auto& m = (*published.markers)[c.marker];
++			if (m.round != published.round || m.Start() != published.frame || m.ghost.empty()) return false;
++		}
++		pending = c;
++		return true;
++	}
++
++	void FinishSeek(bool success, const char* why)
++	{
++		live.seeking = false;
++		live.failed = !success;
++		live.message = why;
++	}
++
++	bool StableFight()
++	{
++		if (!Preview::Fighting()) return false;
++		const int index = Preview::Index(), frame = PlaybackFrame();
++		return index >= 0 && index < 5 && Round() == index + 1 &&
++			frame >= 0 && frame < RoundLength(index + 1);
++	}
++
++	bool Arrived()
++	{
++		return StableFight() && Round() == live.targetRound && PlaybackFrame() == live.targetFrame;
++	}
++
++	bool Past(int round, int frame)
++	{
++		return StableFight() && (round < Round() || (round == Round() && frame < PlaybackFrame()));
++	}
++
++	void CheckSeek()
++	{
++		if (!live.seeking) return;
++		if (!Available() || Preview::busy || loaded != generation)
++		{
++			FinishSeek(false, g_desyncRound ? "Replay desync during seek." : "Replay session left during seek.");
++			return;
++		}
++		if (!StableFight())
++		{
++			// Let the game run its normal round-end pose, fade and RoundCall.
++			// Character pointers may be absent or replaced at this point.
++			revalidate = true;
++			live.message = "Waiting for the next fight and replay cursor.";
++			return;
++		}
++		transitionFrames = 0;
++		if (revalidate)
++		{
++			if (Identity() != live.id) { FinishSeek(false, "Replay identity changed between rounds."); return; }
++			revalidate = false;
++			idle = 0;
++			live.message = "Jumping...";
++		}
++		if (g_gameVals.isFrameFrozen) { FinishSeek(false, "Frame freeze during seek."); return; }
++		if (Arrived())
++		{
++			if (PlaybackState() == 0) ReplayPauseHud::SetPaused(true);
++			const bool ok = PlaybackState() == 1;
++			FinishSeek(ok, ok ? "Paused on marker." : "Could not pause at marker.");
++			return;
++		}
++		if (Past(live.targetRound, live.targetFrame))
++		{
++			FinishSeek(false, "Target passed during fight. Reopen the replay from the start.");
++			return;
++		}
++		if (PlaybackState() != 0) FinishSeek(false, "Playback mode changed during seek.");
++	}
++
++	// Leave the last tick to the normal presented path, including across rounds.
++	// No skipping through intros, round transitions or the end-of-round boundary.
++	bool Extra()
++	{
++		return live.seeking && Available() && loaded == generation && !Preview::busy &&
++			!g_gameVals.isFrameFrozen && PlaybackState() == 0 && StableFight() && !revalidate &&
++			(Round() < live.targetRound ||
++			 (Round() == live.targetRound && PlaybackFrame() + 1 < live.targetFrame));
++	}
++
++	void AfterTick()
++	{
++		if (!live.seeking && !live.playing) return;
++		if (live.playing && Preview::storedSide >= 0)
++		{
++			live.played = Preview::next - Preview::anchor;
++			if (!Available() || PlaybackFrame() != Preview::next || Preview::invalidDecision) dropped = true;
++			// KO or a transition out of battle can shorten the presentation
++			// tail only. Never allow an incomplete scored branch to pass.
++			if (!dropped && live.played < requestedTicks &&
++				live.played >= Preview::storedLead + Preview::storedCount &&
++				(!Preview::Fighting() || (Preview::SameActors() &&
++				 (Preview::actors[0]->currentHP <= 0 || Preview::actors[1]->currentHP <= 0))))
++			{
++				live.tailEnded = true;
++				requestedTicks = live.played;
++				Preview::Stop();
++			}
++		}
++		if (live.seeking)
++		{
++			if (Round() != live.round || PlaybackFrame() != live.frame) idle = 0;
++			CheckSeek();
++		}
++		Publish();
++	}
++
++	void Seek(const Command& c)
++	{
++		live.markerIndex = -1;
++		live.played = 0;
++		if (!InRange(c.round, c.frame) || g_gameVals.isFrameFrozen || PlaybackState() > 1)
++		{
++			FinishSeek(false, "Use normal replay speed or the replay pause.");
++			return;
++		}
++		if (Past(c.round, c.frame))
++		{
++			FinishSeek(false, "Earlier marker. Reopen the replay from the start.");
++			return;
++		}
++		live.targetRound = c.round;
++		live.targetFrame = c.frame;
++		live.seeking = true;
++		live.failed = false;
++		live.message = "Jumping...";
++		idle = transitionFrames = 0;
++		revalidate = !StableFight();
++		if (!Arrived() && PlaybackState() == 1) ReplayPauseHud::SetPaused(false);
++		CheckSeek();
++	}
++
++	void Play(int n, bool ghost)
++	{
++		if (!live.markers || n < 0 || n >= (int)live.markers->size()) return;
++		const auto& m = (*live.markers)[n];
++		live.markerIndex = n;
++		live.targetRound = m.round;
++		live.targetFrame = m.Start();
++		live.ghost = ghost;
++		live.played = 0;
++		dropped = false;
++		live.tailEnded = false;
++		requestedTicks = m.Frames(ghost);
++		live.playing = Arrived() && Preview::StartStored(m.side, m.ghost, ghost, requestedTicks, m.lead, ghost ? m.tailB : m.tailA);
++		live.failed = !live.playing;
++		live.message = live.playing ? (ghost ? "Scored Ghost" : "Original") :
++			"Cannot start here. Pause on the marked fight frame.";
++	}
++
++	void Pump()
++	{
++		Command c;
++		{
++			std::lock_guard<std::mutex> guard(lock);
++			c = pending;
++			pending = Command();
++		}
++		if (!Available())
++		{
++			if (live.id || live.playing || live.seeking)
++			{
++				live = ReviewStatus();
++				live.failed = true;
++				live.message = g_desyncRound ? "Replay desync detected." :
++					(Preview::failed ? "Snapshot restoration failed." : "Replay theater unavailable.");
++				Publish();
++			}
++			return;
++		}
++		if (!live.id || loaded != generation)
++		{
++			// Wait until the table has been expanded. Never fingerprint a temporary input.
++			if (Preview::busy || !g_gameVals.pMatchState || *g_gameVals.pMatchState < 2) return;
++			Load(Identity());
++		}
++		if (live.playing && !Preview::busy)
++		{
++			live.playing = false;
++			// A KO on the requested final tick is valid. An earlier stop is incomplete.
++			live.failed = dropped || live.played != requestedTicks || !Arrived() || PlaybackState() != 1;
++			live.message = live.failed ? "Branch interrupted." : "Returned to the marker.";
++		}
++		if (live.seeking)
++		{
++			CheckSeek();
++			if (live.seeking && c.action == Command::Cancel)
++			{
++				if (StableFight() && PlaybackState() == 0) ReplayPauseHud::SetPaused(true);
++				FinishSeek(false, "Jump cancelled.");
++			}
++			else if (live.seeking && !StableFight())
++			{
++				// A long victory pose may legitimately exceed the in-fight stall
++				// budget. Never turn a timeout into a pause on the black fade.
++				if (++transitionFrames > 2400)
++					FinishSeek(false, "Round transition timed out before fight.");
++			}
++			else if (live.seeking && ++idle > 600)
++				FinishSeek(false, "Fight cursor stopped advancing.");
++		}
++		else if (c.action != Command::None && c.action != Command::Cancel && !Preview::busy && c.id == live.id &&
++			live.id && !BotPipeline::GetStatus().active)
++		{
++			const uint64_t now = Identity();
++			if (now != live.id || c.action == Command::Reload) Load(now);
++			else if (c.action == Command::Seek) Seek(c);
++			else if (c.action == Command::Play) Play(c.marker, c.ghost);
++		}
++		Publish();
++	}
++}
+diff --git a/src/Game/ReplayAi/ReviewTraining.inl b/src/Game/ReplayAi/ReviewTraining.inl
+new file mode 100644
+index 0000000..5b0d9f1
+--- /dev/null
++++ b/src/Game/ReplayAi/ReviewTraining.inl
+@@ -0,0 +1,293 @@
++// Included inside BotBuilder. Only accepts the paired, private worker launched by ghost_setup.py.
++// Normal workers and the in-game training UI never enter this state machine.
++namespace
++{
++struct ReviewTraining
++{
++    enum Phase { WaitMenu, Installing, Recording, Training, End } phase = WaitMenu;
++    int ready = 0, character = -1, count = 0, minimum = 5, lastProgress = -1;
++    int opponent = -1;
++    std::set<std::string> requestedIds[2];
++    unsigned int key = 0, install = 0, trainerSerial = 0;
++    unsigned long long source = 0;
++    HANDLE events = INVALID_HANDLE_VALUE;
++    Status data;
++    std::wstring folder;
++
++    void Report(const char* stage, int percent = -1, std::string reason = {})
++    {
++        if (events == INVALID_HANDLE_VALUE) return;
++        for (char& c : reason)
++            if ((unsigned char)c < 32) c = ' ';
++        // One complete, immediately observable line. The launcher ignores a partial final line.
++        const std::string line = "BBTRAIN1 " + std::to_string(GetCurrentProcessId()) + " " +
++            std::to_string(key) + " " + std::to_string(character) + " " + stage + " " +
++            std::to_string(percent) + " " + std::to_string(data.recorded) + " " +
++            std::to_string(data.skipped) + " " + std::to_string(data.partial) + " " +
++            std::to_string(data.frames) + " " + reason.substr(0, 400) + "\n";
++        DWORD written = 0;
++        if (!WriteFile(events, line.data(), (DWORD)line.size(), &written, nullptr) || written != line.size())
++        {
++            CloseHandle(events);
++            events = INVALID_HANDLE_VALUE;
++            phase = End;
++            LOG(1, "[ReviewTraining] progress write failed\n");
++            TerminateProcess(GetCurrentProcess(), 1);
++        }
++    }
++
++    void Stop(const char* stage, const std::string& why = {})
++    {
++        phase = End;
++        const bool ok = !strcmp(stage, "done");
++        Report(stage, ok ? 100 : -1, why);
++        if (events != INVALID_HANDLE_VALUE) CloseHandle(events);
++        events = INVALID_HANDLE_VALUE;
++        LOG(1, "[ReviewTraining] %s: %s\n", stage, why.c_str());
++        // The same single-process lifecycle as the existing evaluation worker.
++        TerminateProcess(GetCurrentProcess(), ok ? 0 : 1);
++    }
++
++    bool Connect(int worker)
++    {
++        const std::wstring path = GamePathW(L"BBCF_IM\\review_train_" + std::to_wstring(worker) + L".txt");
++        HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
++                                  OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
++        if (file == INVALID_HANDLE_VALUE) return false;
++        char line[160] = {};
++        DWORD countRead = 0;
++        const bool ok = ReadFile(file, line, sizeof(line), &countRead, nullptr) != FALSE;
++        CloseHandle(file);
++        if (!ok || countRead >= sizeof(line) || countRead < 9 || memcmp(line, "BBTRAIN1 ", 9))
++            return false;
++        // Exact six decimal fields from ghost_setup.py. Refuse signs, overflow and trailing data.
++        unsigned long long fields[6] = {};
++        DWORD pos = 9;
++        for (int i = 0; i < 6; ++i)
++        {
++            const DWORD start = pos;
++            while (pos < countRead && line[pos] >= '0' && line[pos] <= '9')
++            {
++                const unsigned digit = (unsigned)(line[pos++] - '0');
++                if (fields[i] > (~0ull - digit) / 10) return false;
++                fields[i] = fields[i] * 10 + digit;
++            }
++            if (pos == start || pos == countRead || line[pos++] != (i < 5 ? ' ' : '\n')) return false;
++        }
++        if (pos != countRead || fields[0] != (unsigned)worker ||
++            fields[1] < 100000 || fields[1] >= 1000000 || !BotData::IsList(fields[1]) ||
++            fields[2] >= 36 || fields[3] < 5 || fields[3] > 10000 || !fields[4] ||
++            BotTrainer::ReviewDevice() <= 0 || (fields[5] && fields[5] != (unsigned)BotTrainer::ReviewDevice()))
++            return false;
++        key = (unsigned)fields[1];
++        character = (int)fields[2];
++        count = (int)fields[3];
++        source = fields[4];
++        install = (unsigned)fields[5];
++        // The linked static Universal CRT rejects the C11 exclusive "x" mode and fast-fails.
++        // CREATE_NEW is exclusive on Windows; FILE_SHARE_READ lets Studio follow the worker.
++        events = CreateFileW((path + L".progress").c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr,
++                             CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
++        return events != INVALID_HANDLE_VALUE;
++    }
++
++    bool Validate(const char*& failure)
++    {
++        // The launcher's filtered matchup list can still lose replays during simulation.
++        // Check its requested size here and the actual recorder count before training.
++        wchar_t text[5] = {};
++        const DWORD length = GetEnvironmentVariableW(L"BBCF_IM_REVIEW_MINIMUM", text, 5);
++        if (length)
++        {
++            if (length >= 5) return false;
++            int requested = 0;
++            for (DWORD i = 0; i < length; ++i)
++            {
++                if (text[i] < L'0' || text[i] > L'9') return false;
++                requested = requested * 10 + (text[i] - L'0');
++            }
++            if (requested < 5 || requested > 2000 || count < requested) return false;
++            minimum = requested;
++        }
++        wchar_t target[3] = {};
++        const DWORD n = GetEnvironmentVariableW(L"BBCF_IM_REVIEW_OPPONENT", target, 3);
++        if (n)
++        {
++            if (n > 2) return false;
++            opponent = 0;
++            for (DWORD i = 0; i < n; ++i)
++            {
++                if (target[i] < L'0' || target[i] > L'9') return false;
++                opponent = opponent * 10 + (target[i] - L'0');
++            }
++            if (opponent > 35) return false;
++        }
++        folder = BotData::BotFolder(key, character);
++        for (const wchar_t* filename : {L"\\model.bin", L"\\frames.bin", L"\\bot.ini", L"\\replays.txt"})
++            if (GetFileAttributesW((folder + filename).c_str()) != INVALID_FILE_ATTRIBUTES)
++                return false;
++        if (!ReplayDb::PlayerAllowsBots(source)) return false;
++        const auto picks = BotList::ReadList(key, character);
++        if (picks.size() != static_cast<size_t>(count)) return false;
++        std::set<std::string> names;
++        for (const auto& item : picks)
++        {
++            const auto& id = item.id;
++            const bool local = id.size() == 21 && id[0] == 'L';
++            if ((!local && id.size() != 29) || id.compare(id.size()-4, 4, ".dat") ||
++                id.find_first_not_of("0123456789abcdef", local ? 1 : 0) != id.size()-4 ||
++                !names.insert(id).second || (item.side != 0 && item.side != 1) ||
++                item.character[item.side] != character) return false;
++            if (opponent >= 0)
++            {
++                if (item.character[1 - item.side] != opponent) { failure = "wrong_opponent"; return false; }
++                requestedIds[item.side].insert(id);
++            }
++            WIN32_FILE_ATTRIBUTE_DATA attr = {};
++            if (!GetFileAttributesExW(ReplayDb::CachePath(id).c_str(), GetFileExInfoStandard, &attr) ||
++                attr.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT) ||
++                attr.nFileSizeHigh || attr.nFileSizeLow != 65536) return false;
++        }
++        return true;
++    }
++
++    void Record()
++    {
++        Request req;
++        req.steamId = key;
++        req.character = character;
++        req.replayCount = count;
++        req.fromList = true;
++        req.workers = 0; // Do not spawn a farm from a headless worker.
++        req.playerName = utf16_to_utf8(BotData::ReadCustom(key, character, L"Title"));
++        std::string why;
++        if (!Start(req, why)) { Stop("build_error", why); return; }
++        phase = Recording;
++        lastProgress = 0;
++        Report("record", 0);
++    }
++
++    void Tick(int worker)
++    {
++        if (phase == End) return;
++        if (phase == WaitMenu)
++        {
++            if (events == INVALID_HANDLE_VALUE)
++            {
++                if (!Connect(worker)) { Stop("request_error"); return; }
++                Report("boot", 0, "ReFrame-Progress-v2");
++            }
++            std::string why;
++            if (!CanStartHere(why) || ++ready < 120) return;
++            Report("prepare", 0);
++            const char* failure = "request_error";
++            if (!Validate(failure)) { Stop(failure); return; }
++            if (Busy() || BotTrainer::Busy() || BotPipeline::GetStatus().active) { Stop("busy"); return; }
++            const auto t = BotTrainer::GetStatus();
++            if (t.installed)
++            {
++                if (t.gpuBuild != (BotTrainer::ReviewDevice() > 1)) { Stop("device_error"); return; }
++                Record();
++                return;
++            }
++            if (!install) { Stop("need_tools"); return; }
++            // The stock installer clears its root recursively. Only allow a fresh root.
++            if (GetFileAttributesW(BotTrainer::ReviewTrainingRoot().c_str()) != INVALID_FILE_ATTRIBUTES ||
++                GetLastError() != ERROR_FILE_NOT_FOUND) { Stop("existing_tools"); return; }
++            phase = Installing;
++            trainerSerial = t.finishedCount;
++            BotTrainer::Install(install != 1);
++            Report("install", 0);
++            return;
++        }
++        if (phase == Recording)
++        {
++            const Status now = GetStatus();
++            if (now.request.steamId != key || now.request.character != character) { Stop("wrong_bot"); return; }
++            const int done = now.recorded + now.skipped;
++            data = now;
++            if (Busy())
++            {
++                if (lastProgress != done)
++                {
++                    lastProgress = done;
++                    Report("record", (std::min)(100, done * 100 / count));
++                }
++                return;
++            }
++            if (data.recorded < minimum)
++            {
++                Stop("too_few", std::to_string(data.recorded) + "/" + std::to_string(minimum));
++                return;
++            }
++            if (data.stage != Stage_Done || data.frames <= 0)
++            { Stop("build_error", data.message); return; }
++            if (opponent >= 0)
++            {
++                // All recorded segments must be from the requested matchup, even above the minimum.
++                std::vector<BotRecorder::Recorded> rows;
++                if (!BotRecorder::ReadRecorded(key, character, rows) || rows.size() != (size_t)data.recorded)
++                { Stop("build_error", "frames.bin count mismatch"); return; }
++                for (const auto& row : rows)
++                {
++                    if (row.oppChar != opponent) { Stop("wrong_opponent", row.id); return; }
++                    if (!row.frames || row.foreign || (row.selfChar != -1 && row.selfChar != character) ||
++                        (row.side != 0 && row.side != 1) || !requestedIds[row.side].erase(row.id))
++                    { Stop("build_error", "frames.bin segment mismatch"); return; }
++                }
++            }
++            const auto t = BotTrainer::GetStatus();
++            if (!t.installed || BotTrainer::Busy()) { Stop("need_tools"); return; }
++            trainerSerial = t.finishedCount;
++            phase = Training;
++            lastProgress = 0;
++            BotTrainer::Train(key, character, false);
++            Report("train", 0);
++            return;
++        }
++        const auto t = BotTrainer::GetStatus();
++        if (t.phase != BotTrainer::Phase_Idle)
++        {
++            const int progress = (int)(100 * t.progress);
++            if (progress != lastProgress) {
++                lastProgress = progress;
++                Report(phase == Installing ? "install" : "train", progress);
++            }
++            return;
++        }
++        const bool ok = t.finishedCount == trainerSerial + 1 && t.lastOk && t.installed;
++        if (phase == Installing)
++        {
++            if (!ok) { Stop("install_error", t.error); return; }
++            Record();
++            return;
++        }
++        if (!ok || !t.lastTrainingDone || t.lastJob != BotTrainer::Job_TrainFull ||
++            t.steamId != key || t.character != character)
++        { Stop("train_error", t.error); return; }
++        BotNet::Model model;
++        std::string why;
++        if (!BotNet::Load(folder, model, why) || !model.hasVictim) { Stop("model_error", why); return; }
++        const std::string actual = BotTrainer::ReviewDeviceName();
++        const int device = BotTrainer::ReviewDevice();
++        if (actual.find(device == 3 ? "cuda128 " : device == 2 ? "cuda124 " : "cpu ") != 0)
++        { Stop("device_error"); return; }
++        Stop("done", actual);
++    }
++};
++
++bool ReviewTrainingTick(int worker)
++{
++    static int selected = -2;
++    if (selected == -2)
++    {
++        wchar_t text[8] = {};
++        const DWORD n = GetEnvironmentVariableW(L"BBCF_IM_REVIEW_TRAIN", text, 8);
++        selected = n == 6 && std::to_wstring(worker) == text ? worker : -1;
++    }
++    if (selected < 0 || selected != worker) return false;
++    static ReviewTraining job;
++    job.Tick(worker);
++    return true;
++}
++}
+diff --git a/src/Game/ReplayRewind/ReplayRewind.cpp b/src/Game/ReplayRewind/ReplayRewind.cpp
+index db25b4e..91f1f6c 100644
+--- a/src/Game/ReplayRewind/ReplayRewind.cpp
++++ b/src/Game/ReplayRewind/ReplayRewind.cpp
+@@ -1,6 +1,8 @@
+ #pragma once
+ #include "ReplayRewind.h"
+ #include "Core/interfaces.h"
++#include "Game/ReplayAi/ReplaySim.h"
++#include "Game/ReplayAi/BotFarm.h"
+ #include "Game/gamestates.h"
+ #include "Game/ReplayPauseHud.h"
+ #include "Game/CharData.h"
+@@ -104,6 +106,8 @@ std::vector<int> ReplayRewind::find_nearest_checkpoint(std::vector<unsigned int>
+ }
+ 
+ void ReplayRewind::OnUpdate() {
++    if (BotFarm::IsWorker()) return;
++    if (ReplaySim::PreviewBlocksRewind()) return;
+     if (!SafeDereferencePtr((int*)&g_gameVals)) {
+         return;
+     }
+@@ -180,10 +184,12 @@ void ReplayRewind::OnUpdate() {
+ 
+                 rewind_pos = 0;
+                 frame_checkpoints.clear();
+-                snap_apparatus_replay_rewind->clear_framecounts();
++                rec = false;
++                frame_checkpoints_clipped.clear();
+                 snap_apparatus_replay_rewind->clear_count();
++                if (!snap_apparatus_replay_rewind->clear_framecounts() ||
++                    !snap_apparatus_replay_rewind->save_snapshot(0)) return;
+                 rec = true;
+-                snap_apparatus_replay_rewind->save_snapshot(0);
+                 FIRST_CHECKPOINT_FRAME = *g_gameVals.pFrameCount;
+                 LAST_SAVED_ROUND = *(bbcf_base_adress + 0x11C034C);
+                 frame_checkpoints.push_back(*g_gameVals.pFrameCount);
+@@ -196,8 +202,8 @@ void ReplayRewind::OnUpdate() {
+             ///automatic start rec on round start + first snapshot there
+             if (*g_gameVals.pFrameCount == round_start_frame && *g_gameVals.pMatchState == MatchState_Fight && FIRST_CHECKPOINT_FRAME == 0) {
+                 //snap_apparatus_replay_rewind->clear_framecounts();
++                if (!snap_apparatus_replay_rewind->save_snapshot(0)) return;
+                 rec = true;
+-                snap_apparatus_replay_rewind->save_snapshot(0);
+                 FIRST_CHECKPOINT_FRAME = *g_gameVals.pFrameCount;
+                 LAST_SAVED_ROUND = *(bbcf_base_adress + 0x11C034C);
+                 frame_checkpoints.push_back(*g_gameVals.pFrameCount);
+@@ -263,9 +269,7 @@ void ReplayRewind::OnUpdate() {
+                             }
+                         }
+                     }
+-                    if (save) {
+-
+-                        snap_apparatus_replay_rewind->save_snapshot(0);
++                    if (save && snap_apparatus_replay_rewind->save_snapshot(0)) {
+                         frame_checkpoints.push_back(*g_gameVals.pFrameCount);
+                         // frames_recorded += 1;
+                         rewind_pos += 1;
+@@ -280,7 +284,12 @@ void ReplayRewind::OnUpdate() {
+ }
+ 
+ void ReplayRewind::rewind_to_nearest() {
+-    int pos = ReplayRewind::find_nearest_checkpoint(frame_checkpoints_clipped)[0];
++    if (ReplaySim::PreviewBlocksRewind()) return;
++    if (!rec || !snap_apparatus_replay_rewind || !snap_apparatus_replay_rewind->snapshot_count ||
++        frame_checkpoints.empty() || !g_gameVals.pFrameCount) return;
++    const auto points = ReplayRewind::find_nearest_checkpoint(frame_checkpoints_clipped);
++    if (points.empty()) return;
++    int pos = points[0];
+     if (pos != -1) {
+         auto bbcf_base_adress = GetBbcfBaseAdress();
+         // Paused with the game's own pause (state 1): the rewind keeps it paused on the
+diff --git a/src/Game/SnapshotApparatus/SnapshotApparatus.cpp b/src/Game/SnapshotApparatus/SnapshotApparatus.cpp
+index 12948d4..df294c8 100644
+--- a/src/Game/SnapshotApparatus/SnapshotApparatus.cpp
++++ b/src/Game/SnapshotApparatus/SnapshotApparatus.cpp
+@@ -9,6 +9,7 @@
+ #include "Game/EntityData.h"
+ #include "Game/ReplayTakeover/ReplayTakeoverFeatureFlags.h"
+ #include <ctime>
++#include <intrin.h>
+ #include <cstdlib>
+ #include <array>
+ #include <map>
+diff --git a/src/Overlay/Window/ReplayAiWindow.cpp b/src/Overlay/Window/ReplayAiWindow.cpp
+index 2e789fa..ced462d 100644
+--- a/src/Overlay/Window/ReplayAiWindow.cpp
++++ b/src/Overlay/Window/ReplayAiWindow.cpp
+@@ -2267,8 +2267,33 @@ void ReplayAiWindow::ApplyScannedBots()
+ 	m_botsPending.reset();
+ }
+ 
++// Same local folders, variant keys and completion rule as the Ghost Bots page.
++// Skip ReadBots' cache writes, defragmentation and follow-up jobs while watching a replay.
++std::vector<ReplayAiWindow::PreviewBot> ReplayAiWindow::ScanPreviewBots()
++{
++	std::vector<PreviewBot> result;
++	for (const BotEntry& b : ScanBots(true))
++	{
++		if (!b.finished || !b.trained || BotData::IsPool(b.steamId) ||
++			b.folder != BotData::BotFolder(b.steamId, b.character))
++			continue;
++		std::string name = b.title.empty() ? b.name : b.title;
++		if (name.empty()) name = "Ghost";
++		const int variant = BotData::VariantOf(b.steamId);
++		if (variant) name += " (v" + std::to_string(variant) + ")";
++		// Selectable labels treat ## as the start of a hidden ID.
++		for (char& c : name)
++			if (c == '#' || c == '\r' || c == '\n') c = ' ';
++		result.push_back({ b.steamId, b.character, b.replays, name, b.folderPath });
++	}
++	std::sort(result.begin(), result.end(), [](const PreviewBot& a, const PreviewBot& b) {
++		return a.name != b.name ? a.name < b.name : a.key < b.key;
++	});
++	return result;
++}
++
+ // The bots, from their bot.ini files alone (background I/O thread).
+-std::vector<ReplayAiWindow::BotEntry> ReplayAiWindow::ScanBots()
++std::vector<ReplayAiWindow::BotEntry> ReplayAiWindow::ScanBots(bool preview)
+ {
+ 	std::vector<BotEntry> bots;
+ 	const std::wstring root = GamePathW(L"BBCF_IM\\ReplayAI\\Bots\\");
+@@ -2292,6 +2317,9 @@ std::vector<ReplayAiWindow::BotEntry> ReplayAiWindow::ScanBots()
+ 		b.steamId = _wcstoui64(buf, nullptr, 10);
+ 		b.character = GetPrivateProfileIntW(L"Bot", L"Character", -1, ini.c_str());
+ 		b.trained = GetFileAttributesW((b.folder + L"\\model.bin").c_str()) != INVALID_FILE_ATTRIBUTES;
++		if (preview && !b.trained)
++			continue;
++		if (!preview)
+ 		{
+ 			// The versions it was made with, from bot.ini (the recorder writes Recording) and a
+ 			// cache of the network's: reading frames.bin's headers here froze the game for 80 s
+@@ -2337,7 +2365,7 @@ std::vector<ReplayAiWindow::BotEntry> ReplayAiWindow::ScanBots()
+ 		GetPrivateProfileStringW(L"Bot", L"Frames", L"0", buf, 256, ini.c_str());
+ 		b.frames = _wcstoi64(buf, nullptr, 10);
+ 		GetPrivateProfileStringW(L"Bot", L"Opponents", L"", buf, 1024, ini.c_str());
+-		if (!buf[0])
++		if (!preview && !buf[0])
+ 			SummariseInBackground(b.folder);   // an older bot: its summary appears once it is worked out
+ 		for (const wchar_t* p = buf; *p; )
+ 		{
+@@ -2364,7 +2392,7 @@ std::vector<ReplayAiWindow::BotEntry> ReplayAiWindow::ScanBots()
+ 		{
+ 			// (the pool's own bot, a dev one, lives in the pool's folders: always counted as finished)
+ 			b.finished = BotData::IsPool(b.steamId) || BotPipeline::IsFinished(b.steamId, b.character);
+-			b.missing = b.finished ? std::string() : BotPipeline::Missing(b.steamId, b.character);
++			if (!preview && !b.finished) b.missing = BotPipeline::Missing(b.steamId, b.character);
+ 			bots.push_back(b);
+ 		}
+ 	} while (FindNextFileW(h, &fd));
+diff --git a/src/Overlay/Window/ReplayAiWindow.h b/src/Overlay/Window/ReplayAiWindow.h
+index 8a1e6a5..37d9cf3 100644
+--- a/src/Overlay/Window/ReplayAiWindow.h
++++ b/src/Overlay/Window/ReplayAiWindow.h
+@@ -24,6 +24,15 @@ public:
+ 	ReplayAiWindow(const std::string& windowTitle, bool windowClosable, ImGuiWindowFlags windowFlags = 0)
+ 		: IWindow(windowTitle, windowClosable, windowFlags) {}
+ 
++	// Small, read-only list for the replay pause picker. Call on BackgroundIo.
++	struct PreviewBot
++	{
++		uint64_t key;
++		int character, replays;
++		std::string name, folder;
++	};
++	static std::vector<PreviewBot> ScanPreviewBots();
++
+ 	void OpenFocused();
+ 	// The Replay AI section of the F1 menu draws this: the bot list with "Add a bot".
+ 	void DrawPanel();
+@@ -126,7 +135,7 @@ private:
+ 	// What a bot was made with (BotEntry versions), for its card and tooltip.
+ 	static std::string BotVersionText(const BotEntry& b);
+ 	// The bot list, read on the background I/O thread (ReadBots posts, ApplyScannedBots takes it).
+-	static std::vector<BotEntry> ScanBots();
++	static std::vector<BotEntry> ScanBots(bool preview = false);
+ 	void ApplyScannedBots();
+ 	struct PendingBots
+ 	{
+diff --git a/src/Overlay/Window/ReplayExtrasWindow.cpp b/src/Overlay/Window/ReplayExtrasWindow.cpp
+index c24a1f1..65d098e 100644
+--- a/src/Overlay/Window/ReplayExtrasWindow.cpp
++++ b/src/Overlay/Window/ReplayExtrasWindow.cpp
+@@ -1,10 +1,18 @@
+ #include "ReplayExtrasWindow.h"
+ #include "Overlay/Widget/LabUi.h"
+ 
++#include "Core/BackgroundIo.h"
++#include "Core/LargeAddressAware.h"
+ #include "Core/HotkeyManager.h"
+ #include "Core/Localization.h"
+ #include "Core/Settings.h"
+ #include "Core/interfaces.h"
++#include "Game/ReplayAi/ReplaySim.h"
++#include "Game/ReplayAi/ReviewCapture.h"
++#include "Game/ReplayAi/BotRuntime.h"
++#include "Game/ReplayAi/BotPipeline.h"
++#include "Game/characters.h"
++#include "Overlay/Window/ReplayAiWindow.h"
+ #include "Core/utils.h"
+ #include "Game/SnapshotApparatus/SnapshotApparatus.h"
+ #include "Game/Playbacks/UnlimitedPlaybackManager.h"
+@@ -16,6 +24,8 @@
+ 
+ #include <algorithm>
+ #include <cstdio>
++#include <memory>
++#include <mutex>
+ 
+ namespace
+ {
+@@ -111,7 +121,7 @@ namespace ReplayExtras
+ 	// can never disagree about whether rewinding is possible right now.
+ 	bool CanRewind()
+ 	{
+-		return !IsSearchingForRanked() && InReplayMatch() && g_interfaces.pReplayRewindManager &&
++		return !ReplaySim::PreviewBlocksRewind() && !ReviewCapture::Busy() && !IsSearchingForRanked() && InReplayMatch() && g_interfaces.pReplayRewindManager &&
+ 			!g_interfaces.player1.IsCharDataNullPtr() && !g_interfaces.player2.IsCharDataNullPtr();
+ 	}
+ 
+@@ -162,6 +172,9 @@ namespace ReplayExtras
+ 		return pressed && !disabled;
+ 	}
+ 
++#include "ReplayGhostPicker.inl"
++#include "ReviewTimelinePanel.inl"
++
+ 	void DrawRewindBody(WindowContainer& container, const char* idScope, bool compact)
+ 	{
+ 		(void)container;
+@@ -170,8 +183,8 @@ namespace ReplayExtras
+ 		const bool searching = IsSearchingForRanked();
+ 		const bool ready = CanRewind();
+ 
+-		const char* why = searching
+-			? Messages.Ranked_search_warning()
++		const char* why = searching ? Messages.Ranked_search_warning()
++			: ReplaySim::PreviewBlocksRewind() ? GhostPicker::Say("Rewind is off during preview. If restore fails, reopen the replay.", u8"预览期间无法倒带。若恢复失败，请重开录像。")
+ 			: Messages.Only_works_during_a_running_replay();
+ 
+ 		if (!compact && !ready)
+@@ -309,6 +322,22 @@ namespace ReplayExtras
+ 
+ 	void DrawTakeoverBody(WindowContainer& container, const char* idScope, bool compact)
+ 	{
++		if (InReplayMatch() && !IsSearchingForRanked() && ReplaySim::PreviewVisible())
++		{
++			ImGui::PushID(idScope);
++			ImGui::PushID("ghost_picker");
++			ReviewPanel::Draw();
++			const auto state = ReplaySim::GetReviewStatus();
++			if (!state.playing && !state.seeking && !ReviewCapture::Busy()) GhostPicker::Draw();
++			ImGui::PopID();
++			ImGui::PopID();
++		}
++		// Both hosts attach another control or a description to this same row.
++		if (ReviewPanel::ControlsBusy())
++		{
++			ToolButton("##takeover", LabUi::Icon_Play, L("Take over").c_str(), LabUi::Accent(), false, true);
++			return;
++		}
+ 		ScrWindow* scr = container.GetWindow<ScrWindow>(WindowType_Scr);
+ 		if (!scr)
+ 		{
+@@ -319,6 +348,11 @@ namespace ReplayExtras
+ 
+ 	void DrawCaptureBody(WindowContainer& container, const char* idScope, bool compact)
+ 	{
++		if (ReviewPanel::ControlsBusy())
++		{
++			ToolButton("##capture", LabUi::Icon_Record, L("Capture inputs").c_str(), LabUi::Bad(), false, true);
++			return;
++		}
+ 		ScrWindow* scr = container.GetWindow<ScrWindow>(WindowType_Scr);
+ 		if (!scr)
+ 		{
+diff --git a/src/Overlay/Window/ReplayGhostPicker.inl b/src/Overlay/Window/ReplayGhostPicker.inl
+new file mode 100644
+index 0000000..c0df962
+--- /dev/null
++++ b/src/Overlay/Window/ReplayGhostPicker.inl
+@@ -0,0 +1,204 @@
++// Included in ReplayExtrasWindow.cpp, in namespace ReplayExtras. Both the small window
++// and the Replays page use the same catalogue. Only the game thread loads or runs bots.
++namespace GhostPicker
++{
++	using Bot = ReplayAiWindow::PreviewBot;
++	using Bots = std::vector<Bot>;
++	struct Catalogue
++	{
++		std::mutex mutex;
++		std::shared_ptr<const Bots> bots;
++		bool reading = false, failed = false;
++	};
++
++	void Refresh(const std::shared_ptr<Catalogue>& list)
++	{
++		{
++			std::lock_guard<std::mutex> lock(list->mutex);
++			if (list->reading) return;
++			list->reading = true;
++		}
++		BackgroundIo::Post([list]() {
++			std::shared_ptr<const Bots> result;
++			try { result = std::make_shared<Bots>(ReplayAiWindow::ScanPreviewBots()); }
++			catch (...) { /* Keep the previous list and offer a retry. */ }
++			std::lock_guard<std::mutex> lock(list->mutex);
++			list->failed = !result;
++			if (result) list->bots = result;
++			list->reading = false;
++		}, true);
++	}
++
++	// The stock language file has English and Spanish. Also recognise zh language packs.
++	const char* Say(const char* en, const char* zh)
++	{
++		return Localization::GetCurrentLanguage().compare(0, 2, "zh") == 0 ? zh : en;
++	}
++
++	std::string Input(int word)
++	{
++		std::string text = std::to_string(word & 15);
++		for (int k = 0; k < 4; ++k)
++			if (word & (16 << k)) text += "ABCD"[k];
++		return text;
++	}
++
++	void Difference()
++	{
++		const int d = ReplaySim::PreviewDifference();
++		if (d < 0) return;
++		ImGui::TextWrapped(Say("First difference +%df   Replay %s   Ghost %s", u8"首次不同 +%d帧   录像 %s   Ghost %s"),
++			d >> 16, Input((d >> 8) & 255).c_str(), Input(d & 255).c_str());
++	}
++
++	void Draw()
++	{
++		const int seat = ReplaySim::PreviewSide();
++		if (ReplaySim::PreviewBusy())
++		{
++			if (ToolButton("##back", LabUi::Icon_Reset, Say("Return to pause", u8"返回暂停点"), LabUi::Accent(), true))
++				ReplaySim::PreviewRequest(false);
++			ImGui::SameLineOrWrap(ImGui::CalcTextSize("P1   Ghost   120f").x);
++			ImGui::Text("P%d   Ghost   %df", seat + 1, ReplaySim::PreviewTicks());
++			Difference();
++			return;
++		}
++		if (!ReplaySim::PreviewPaused()) return;
++
++		const int limit = ReplaySim::PreviewLimit();
++		const std::string message = ReplaySim::PreviewMessage();
++		if (!limit)
++		{
++			if (message.find("Restore failed") == 0 || message.find("Preview lost") == 0)
++				ImGui::TextWrapped("%s", Say("Could not restore the pause. Reopen the replay.", u8"暂停点恢复失败，请重新打开录像。"));
++			else
++				LabUi::Hint(Say("Pause during the fight to preview a Ghost.", u8"请在对战中暂停录像来预览 Ghost。"));
++			return;
++		}
++		if (BotPipeline::GetStatus().active)
++		{
++			LabUi::Hint(Say("Ghost preview is unavailable while building a bot.", u8"正在制作 Ghost，完成后可预览。"));
++			return;
++		}
++		if (!LargeAddressAware::HasLargeAddressSpace())
++		{
++			LabUi::Hint(Say("Ghost Bots need 4 GB mode. See Ghost Bots in Replays.", u8"Ghost 需要 4 GB 模式，请查看录像菜单中的 Ghost Bots。"));
++			return;
++		}
++		static auto list = std::make_shared<Catalogue>();
++		std::shared_ptr<const Bots> bots;
++		bool reading, failed;
++		{
++			std::lock_guard<std::mutex> lock(list->mutex);
++			bots = list->bots;
++			reading = list->reading;
++			failed = list->failed;
++		}
++		if (!bots && !reading && !failed)
++		{
++			Refresh(list);
++			reading = true;
++		}
++		const BotRuntime::Status status = BotRuntime::GetStatus(0);
++		const bool loading = status.state == BotRuntime::State_Loading;
++		const int chars[2] = { ReplaySim::PreviewCharacter(0), ReplaySim::PreviewCharacter(1) };
++		const bool matching = seat >= 0 && seat < 2 && chars[seat] >= 0 && chars[seat] == status.character;
++		const Bot* current = nullptr;
++		bool any = false;
++		if (bots)
++			for (const Bot& b : *bots)
++			{
++				if (b.character == chars[0] || b.character == chars[1]) any = true;
++				if (matching && b.key == status.steamId && b.character == status.character) current = &b;
++			}
++
++		const bool loaded = current && status.state == BotRuntime::State_Ready;
++		const bool ready = loaded && BotRuntime::GetHealth(0).networkVersion > 0;
++		const float h = ImGui::GetFrameHeight(), gap = ImGui::GetStyle().ItemSpacing.x;
++		const float width = ImGui::GetContentRegionAvail().x;
++		std::string caption = Say("Ghost preview   Choose P1 or P2", u8"Ghost 预览   选择 P1 或 P2");
++		if (current)
++			caption = std::string(seat ? "P2  " : "P1  ") + getCharacterNameByIndexA(chars[seat]) + "  /  " + current->name;
++		else if (reading)
++			caption = Say("Finding local Ghosts...", u8"正在查找本地 Ghost...");
++		else if (!any)
++			caption = Say("No matching Ghosts", u8"没有相同角色的 Ghost");
++
++		const float pickerWidth = (std::max)(h, width - (seat < 0 ? 1 : 2) * (gap + h));
++		ImGui::SetNextItemWidth(pickerWidth);
++		ImGui::SetNextWindowSizeConstraints(ImVec2(pickerWidth, 0.0f),
++			ImVec2((std::max)(width, 320.0f * LabUi::Em()), 14.0f * ImGui::GetTextLineHeightWithSpacing()));
++		ImGui::BeginDisabled(!any || loading || reading);
++		if (ImGui::BeginCombo("##ghost", caption.c_str(), ImGuiComboFlags_HeightLarge))
++		{
++			if (status.state == BotRuntime::State_Ready)
++				LabUi::Hint(Say("Changing Ghosts replaces the loaded bot.", u8"切换 Ghost 将替换已载入的模型。"));
++			for (int i = 0; i < 2; ++i)
++			{
++				ImGui::PushID(i);
++				const std::string title = std::string(i ? "P2   " : "P1   ") + getCharacterNameByIndexA(chars[i]);
++				ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(LabUi::Accent()), "%s", title.c_str());
++				int count = 0;
++				if (bots)
++					for (const Bot& b : *bots)
++					{
++						if (b.character != chars[i]) continue;
++						ImGui::PushID(++count);
++						const bool active = ready && seat == i && current == &b;
++						const std::string label = b.name + "   (" + std::to_string(b.replays) + Say(" replays)", u8" 场录像)");
++						if (ImGui::Selectable(label.c_str(), active) && !active)
++							ReplaySim::PreviewLoad(i, b.key, b.character);
++						if (active) ImGui::SetItemDefaultFocus();
++						if (ImGui::IsItemHovered())
++							LabUi::ItemTip((b.folder.empty() ? label : b.folder + " / " + label).c_str());
++						ImGui::PopID();
++					}
++				if (!count) ImGui::TextDisabled("%s", Say("No matching Ghosts", u8"没有相同角色的 Ghost"));
++				ImGui::PopID();
++				if (!i) ImGui::Separator();
++			}
++			ImGui::EndCombo();
++		}
++		ImGui::EndDisabled();
++		ImGui::SameLine();
++		if (LabUi::IconButton("##refresh", LabUi::Icon_Refresh, h, LabUi::Soft(),
++			Say("Refresh local Ghosts", u8"刷新本地 Ghost"), true, reading || loading))
++			Refresh(list);
++		if (seat >= 0)
++		{
++			ImGui::SameLine();
++			if (LabUi::IconButton("##clear", LabUi::Icon_Close, h, LabUi::Soft(), Say("Clear Ghost", u8"清除选择")))
++				ReplaySim::PreviewSelect(-1);
++		}
++
++		if (failed) LabUi::Hint(Say("Could not read the list. Refresh to retry.", u8"读取列表失败，请刷新重试。"));
++		else if (loading) LabUi::Hint(Say("Loading Ghost...", u8"正在载入 Ghost..."));
++		else if (seat >= 0 && status.state == BotRuntime::State_Failed)
++			ImGui::TextWrapped("%s  %s", Say("Load failed.", u8"载入失败。"), status.message.c_str());
++		else if (loaded && !ready)
++			LabUi::Hint(Say("Network unavailable. Check the model in Ghost Bots.", u8"无法读取网络，请在 Ghost Bots 中检查模型。"));
++		else if (!reading && !any)
++			LabUi::Hint(Say("Import or finish a bot for either character in Ghost Bots.", u8"请在 Ghost Bots 中导入或完成对局角色的模型。"));
++
++		if (ready)
++		{
++			const std::string button = std::string(Say("Preview ", u8"预览 ")) + std::to_string(limit) + Say(" frames", u8" 帧");
++			if (ToolButton("##play", LabUi::Icon_Play, button.c_str(), LabUi::Accent(), true))
++				ReplaySim::PreviewRequest(true);
++			LabUi::ItemTip(Say("The other side keeps its recorded inputs. Return here automatically, then try another Ghost.",
++				u8"对手保持录像中的输入。预览结束自动回到此处，可切换其他 Ghost。"));
++			const int watched = ReplaySim::PreviewTicks();
++			const std::string history = watched > 0 ? std::to_string(watched) + Say("f observed", u8" 帧历史") : Say("No history", u8"无历史");
++			ImGui::SameLineOrWrap(ImGui::CalcTextSize(history.c_str()).x);
++			ImGui::TextDisabled("%s", history.c_str());
++			LabUi::ItemTip(Say("For more history, resume the original replay for a moment, then pause again.", u8"播放一段原录像后再暂停，可让 Ghost 观察之前的输入。"));
++			LabUi::Hint(Say("Auto-return. Preview resets rewind history.", u8"自动返回暂停点。预览会重置倒带历史。"));
++			Difference();
++			if (message == "Returned to the paused frame." && ReplaySim::PreviewDifference() < 0)
++				LabUi::Hint(Say("Returned. No input difference observed.", u8"已返回，未观察到输入差异。"));
++			else if (message == "Preview stopped. No valid Ghost input." || message == "No free snapshot slot." || message == "Cannot save preview state." ||
++				message == "Replay pause changed. Try again." || message == "Pause and select a ready bot for this character.")
++				ImGui::TextWrapped("%s", message.c_str());
++		}
++	}
++}
+diff --git a/src/Overlay/Window/ReviewTimelinePanel.inl b/src/Overlay/Window/ReviewTimelinePanel.inl
+new file mode 100644
+index 0000000..425e542
+--- /dev/null
++++ b/src/Overlay/Window/ReviewTimelinePanel.inl
+@@ -0,0 +1,95 @@
++// Both hosts of Replay Extras use this panel. The UI never touches the replay table.
++namespace ReviewPanel
++{
++	using GhostPicker::Say;
++	bool ControlsBusy()
++	{
++		return ReplaySim::PreviewBusy() || ReplaySim::GetReviewStatus().seeking || ReviewCapture::Busy();
++	}
++
++	void Draw()
++	{
++		const auto s = ReplaySim::GetReviewStatus();
++		if (!s.available || !s.id) return;
++		const bool capture = ReviewCapture::Busy();
++		if (ReplaySim::PreviewBusy() && !s.playing && !capture) return;
++		const bool locked = capture || s.playing || s.seeking;
++		const char* captureStatus = ReviewCapture::Message();
++		if (captureStatus && *captureStatus) ImGui::TextWrapped("%s", captureStatus);
++		if (capture && ImGui::SmallButton(Say("Stop capture", u8"停止录制"))) ReviewCapture::Cancel();
++		if (s.seeking || s.playing)
++		{
++			ImGui::Text("%s   R%d   %df", s.seeking ? Say("Jumping", u8"定位中") :
++				s.ghost ? Say("Scored Ghost", u8"评分时的 Ghost") : Say("Original", u8"原录像"),
++				s.round, s.frame);
++			if (!capture)
++			{
++				ImGui::SameLine();
++				if (ImGui::SmallButton(s.seeking ? Say("Stop", u8"停止") : Say("Return to pause", u8"返回暂停点")))
++					ReplaySim::ReviewCancel();
++			}
++			return;
++		}
++		if (locked) return;
++		if (!s.markers || s.markers->empty())
++		{
++			if (ImGui::SmallButton(Say("Reload review points", u8"刷新复盘标记"))) ReplaySim::ReviewReload();
++			if (s.failed) ImGui::TextWrapped("%s", s.message);
++			return;
++		}
++		if (!ImGui::TreeNodeEx("##auto_review", ImGuiTreeNodeFlags_DefaultOpen,
++			"%s  (%d)", Say("Review points", u8"复盘标记"), (int)s.markers->size())) return;
++
++		ImGui::TextDisabled("R%d    %df", s.round, s.frame);
++		ImGui::SameLine();
++		if (ImGui::SmallButton(Say("Reload", u8"刷新"))) ReplaySim::ReviewReload();
++		if (s.failed) ImGui::TextWrapped("%s", s.message);
++		if (s.paused && s.frame == s.targetFrame && s.round == s.targetRound && !s.failed)
++			ImGui::TextDisabled("%s", Say("Paused on marker", u8"已暂停在标记处"));
++
++		if (!s.failed && ImGui::SmallButton(Say("Capture next top 3", u8"录制后续评分最高的 3 处")))
++			ReviewCapture::RequestBatch(s.id);
++		LabUi::Hint(Say("Up to 5 GiB of BMPs. Normal speed. Existing pairs stop the batch.",
++			u8"以正常速度自动定位和录制，最多约 5 GiB。已有同名文件时停止。"));
++		const int lines = (std::min)(5, (int)s.markers->size());
++		if (ImGui::BeginChild("##points", ImVec2(0, (lines + 0.7f)*ImGui::GetTextLineHeightWithSpacing()),
++			ImGuiChildFlags_Borders))
++		{
++			for (int i = 0; i < (int)s.markers->size(); ++i)
++			{
++				const auto& m = s.markers->at(i);
++				const bool here = m.round == s.round && m.frame == s.frame && s.paused;
++				const bool past = m.round < s.round || (m.round == s.round && m.frame < s.frame);
++				char label[100];
++				std::snprintf(label, sizeof(label), "R%d   %df    P%d    %.2f / 100%s", m.round, m.frame,
++					m.side+1, m.rating, !m.ghost.empty() ? "    A/B" : "");
++				ImGui::PushID(i);
++				if (ImGui::Selectable(label, here))
++					ReplaySim::ReviewSeek(s.id, m.round, m.frame);
++				if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", past ?
++					Say("Earlier point. Reopen the replay from its start.", u8"标记早于当前位置，请从头重开录像。") :
++					Say("Jump here and pause.", u8"快进至此并暂停。"));
++				ImGui::PopID();
++			}
++		}
++		ImGui::EndChild();
++
++		if (s.paused && ReplaySim::PreviewLimit() > 0)
++		{
++			for (int i = 0; i < (int)s.markers->size(); ++i)
++			{
++				const auto& m = s.markers->at(i);
++				if (m.round != s.round || m.frame != s.frame || m.ghost.empty()) continue;
++				ImGui::PushID(i);
++				ImGui::Text("P%d    A %df    B %df    %.2f / 100", m.side + 1, m.Frames(false), m.Frames(true), m.rating);
++				if (ImGui::SmallButton(Say("A  Original", u8"A  原录像"))) ReplaySim::ReviewPlay(s.id, i, false);
++				ImGui::SameLine();
++				if (ImGui::SmallButton(Say("B  Scored Ghost", u8"B  评分时的 Ghost"))) ReplaySim::ReviewPlay(s.id, i, true);
++				if (ImGui::SmallButton(Say("Capture A/B pair", u8"录制 A/B 对比"))) ReviewCapture::Request(s.id, i);
++				LabUi::Hint(Say("Both return here. Rewind history resets.", u8"两段都会自动回到此处，倒带历史将重置。"));
++				ImGui::PopID();
++			}
++		}
++		ImGui::TreePop();
++	}
++}
+diff --git a/src/Overlay/WindowManager.cpp b/src/Overlay/WindowManager.cpp
+index 300d2c1..c9bb9cd 100644
+--- a/src/Overlay/WindowManager.cpp
++++ b/src/Overlay/WindowManager.cpp
+@@ -687,67 +687,9 @@ bool WindowManager::Initialize(void* hwnd, IDirect3DDevice9* device)
+ 
+ 	srand(time(NULL));
+ 
+-	StartAsyncUpdateCheck();
+-	//StartAsyncReplayUpload();
+-
+-	// The start-up questions. A new player (none answered yet) gets them all in the setup
+-	// wizard; anyone else gets a popup for each one still open, one at a time, in the order of
+-	// WindowContainer::ShouldDeferExclusivePopup.
+-	if (SetupWizardWindow::IsNewPlayer())
+-	{
+-		m_windowContainer->GetWindow<SetupWizardWindow>(WindowType_SetupWizard)->Start(askWine);
+-	}
+-	else
+-	{
+-		if (ReplayDBPopupWindow::ShouldAskAtStart())
+-		{
+-			m_windowContainer->GetWindow<ReplayDBPopupWindow>(WindowType_ReplayDBPopup)->OpenAtStart();
+-		}
+-
+-		if (askWine)
+-		{
+-			m_windowContainer->GetWindow<WinePopupWindow>(WindowType_WinePopup)->Open();
+-		}
+-
+-		if (MusicSharePopupWindow::ShouldAskAtStart())
+-		{
+-			m_windowContainer->GetWindow(WindowType_MusicSharePopup)->Open();
+-		}
+-
+-		if (Settings::settingsIni.allowPaletteDownloads == -1)
+-		{
+-			m_windowContainer->GetWindow(WindowType_PaletteSharePopup)->Open();
+-		}
+-
+-		if (LaaExe::ShouldAsk())
+-		{
+-			m_windowContainer->GetWindow(WindowType_LargeAddressPopup)->Open();
+-			LOG(1, "[LAA] Asking whether to run in 4 GB mode.\n");
+-		}
+-	}
+-
+-
+-
+-
+-	std::string notificationText = MOD_WINDOW_TITLE;
+-	notificationText += " ";
+-	notificationText += MOD_VERSION_NUM;
+-
+-#ifdef _DEBUG
+-	notificationText += " (DEBUG)";
+-#endif
+-
+-        g_notificationBar->AddLocalizedNotification([notificationText]() {
+-                const char* format = Messages.Main_window_notification_format();
+-                const auto& toggleButton = Settings::settingsIni.togglebutton;
+-
+-                const int size = std::snprintf(nullptr, 0, format, notificationText.c_str(), toggleButton.c_str()) + 1;
+-                std::string formatted(static_cast<size_t>(size), ' ');
+-                std::snprintf(&formatted[0], static_cast<size_t>(size), format,
+-                        notificationText.c_str(), toggleButton.c_str());
+-
+-                return formatted;
+-        });
++    // Studio only. Skip first-run prompts, updates and the startup banner.
++    // No affirmative answers are written to sharing or download settings.
++    (void)askWine;
+ 
+ 	m_pLogger->Log("[system] Finished initialization\n");
+ 	m_pLogger->LogSeparator();
