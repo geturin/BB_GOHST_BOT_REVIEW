@@ -1,0 +1,2 @@
+a01e28cf9bebc94d1cedca5d62b4f2a2ca18be14d050d5ad02d6a31232993f98  ReFrame-v0.1.1-Windows-x64.zip
+be30634c8e680b6280405d1d5e3a1e6c17286439ed36ebc170d1fb3b8860ae11  ReFrame-Preview-v0.1.1.html
