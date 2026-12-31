@@ -1,5 +1,12 @@
 # 版本记录
 
+## v0.1.1 · 2026-12-31 · Windows 完整包预发布
+
+- 提供[解压使用的 Windows x64 完整包](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.1.1/ReFrame-v0.1.1-Windows-x64.zip)，包含复盘版 DLL、嵌入式 Python、NumPy 和视频导出工具。首次训练仍按设备选择下载训练器。
+- 游戏端从源码编译 Microsoft Detours 4.0.1，引入旧调用接口适配层，排除旧版静态库。保留 IM MOD 的 Ghost 决策及原有报告格式。
+- 从源码构建面向复盘的 FFmpeg 与 ffprobe，提供对应的构建脚本和来源说明。
+- 改进启动失败提示。默认浏览器关联不可用时，保留本地服务并提示手动打开本机地址。
+
 ## v0.1.0 · 2026-12-31 · 首次公开预发布
 
 以 BB IM v9.0.1 的 `87439d1f3c7418bec0d3144990fe8acded3347e1` 为基线。此前工作台使用内部测试编号，公开版本从 0.1.0 起算。

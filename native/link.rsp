@@ -1,6 +1,6 @@
 /nologo /DLL /MACHINE:X86 /SUBSYSTEM:WINDOWS /INCREMENTAL:NO /OPT:REF /OPT:ICF /SAFESEH:NO /DYNAMICBASE /NXCOMPAT /DEBUG:FULL
 /DEF:export\dinput8.def /OUT:..\dinput8.dll /PDB:..\dinput8.pdb /PDBALTPATH:dinput8.pdb /IMPLIB:..\dinput8.lib
-/LIBPATH:depends\detour /LIBPATH:depends\directx_sdk\Lib\x86 /LIBPATH:depends\steam_api\redistributable_bin
+/NODEFAULTLIB:detours.lib /MAP:..\dinput8.map /LIBPATH:depends\directx_sdk\Lib\x86 /LIBPATH:depends\steam_api\redistributable_bin
 /DELAYLOAD:hid.dll /DELAYLOAD:setupapi.dll /DELAYLOAD:cfgmgr32.dll /DELAYLOAD:shlwapi.dll /DELAYLOAD:winmm.dll /DELAYLOAD:d3dx9_43.dll /DELAYLOAD:steam_api.dll /DELAYLOAD:mfplat.dll /DELAYLOAD:mfreadwrite.dll /DELAYLOAD:mf.dll
 ..\bundle.res
 dinput8.lib dxguid.lib comsuppw.lib winmm.lib delayimp.lib mfplat.lib mfreadwrite.lib mf.lib mfuuid.lib

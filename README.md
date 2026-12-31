@@ -1,6 +1,8 @@
 # RE:FRAME · BBCF 录像复盘
 
-**v0.1.0 预发布**　[下载源码与离线预览](https://github.com/geturin/BB_GOHST_BOT_REVIEW/releases/tag/v0.1.0) · [48 秒界面演示](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.1.0/ReFrame-UI-Demo-v0.1.0.mp4) · [工作台手册](AutoReview/README.md) · [本地构建](native/README.md) · [剪辑 Agent 指南](docs/VIDEO_AGENT.md)
+**[下载 Windows 完整包 · v0.1.1 预发布](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.1.1/ReFrame-v0.1.1-Windows-x64.zip)**　[版本说明和校验值](https://github.com/geturin/BB_GOHST_BOT_REVIEW/releases/tag/v0.1.1) · [工作台手册](AutoReview/README.md) · [剪辑 Agent 指南](docs/VIDEO_AGENT.md)
+
+> **第一次使用**　下载上面的 Windows ZIP，全部解压到游戏目录外，双击 **启动复盘.cmd**。完整包已含复盘版 `dinput8.dll`、Python、NumPy、FFmpeg 和 ffprobe。无需预装 BB IM 或自行编译。GitHub 的绿色 Code 按钮和 Source code 链接供开发者下载源码。
 
 如果当时多防了一拍，能挡住下一击吗？同一个起手，有没有伤害更高的路线？
 
@@ -12,11 +14,24 @@ RE:FRAME 用《苍翼默示录 神观之梦》的 Steam 版录像做对比实验
 
 | 目标 | 从这里开始 |
 | --- | --- |
-| 先看界面 | 下载 [单文件工作台预览](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.1.0/ReFrame-Preview-v0.1.0.html) 到电脑，用浏览器打开，点页脚“示例报告”。也可直接打开源码中的 `AutoReview/demo.html`。 |
+| 普通玩家 | [下载完整包](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.1.1/ReFrame-v0.1.1-Windows-x64.zip)，参照下方的 Windows 安装步骤。 |
+| 先看界面 | 下载 [单文件工作台预览](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.1.1/ReFrame-Preview-v0.1.1.html) 到电脑，用浏览器打开，点页脚“示例报告”。也可直接打开源码中的 `AutoReview/demo.html`。 |
 | 已有复盘，想剪视频 | 看[本地剪辑指南](docs/VIDEO_AGENT.md)。脚本通过 HTML 模板生成 1080p 截图，并可把已导出的对比片插入无声粗剪。这个流程无需游戏或 DLL。 |
-| 想用自己的录像分析 | 下载[项目源码包](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.1.0/ReFrame-Source-v0.1.0.zip)，按下文准备复盘组件。 |
+| 想看示例视频 | [48 秒界面演示](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.1.0/ReFrame-UI-Demo-v0.1.0.mp4) 使用 v0.1.0 界面和合成数据。 |
+| 要看代码或自己编译 | [项目源代码](https://github.com/geturin/BB_GOHST_BOT_REVIEW/archive/refs/tags/v0.1.1.zip) · [游戏端构建说明](native/README.md) · [打包说明](packaging/README.md) |
 
-**发布范围**　这是基于 [BBCF Improvement Mod v9.0.1](https://github.com/HaiKamDesu/BBCF-Improvement-Mod/tree/87439d1f3c7418bec0d3144990fe8acded3347e1) 的独立社区项目。当前提供工作台源码、游戏端补丁、构建脚本、离线预览和剪辑工具。上游使用的 Detours 1.5 静态库仍需核清再分发许可和对应源码，公开下载不含预编译 DLL。也不附游戏、运行环境、真实录像、模型或训练集。演示中的输入、血量和分数均为合成数据。
+本项目是基于 [BBCF Improvement Mod v9.0.1](https://github.com/HaiKamDesu/BBCF-Improvement-Mod/tree/87439d1f3c7418bec0d3144990fe8acded3347e1) 的独立社区项目。复盘版 DLL 改用微软以 MIT 许可发布的 Detours 4.0.1 源码。工作台软件按 [GPL v3](LICENSE) 发布，附[各组件声明](THIRD_PARTY.md)与[对应源码](https://github.com/geturin/BB_GOHST_BOT_REVIEW/tree/downloads/v0.1.1/sources)。完整包不附游戏、真实录像、预训练权重或训练数据库。
+
+## Windows 安装
+
+适用于 **Windows 10/11 x64** 和 Steam 版 BBCF **build 11073075**。工作台是 64 位，游戏及复盘 DLL 是 32 位。
+
+1. 备份存档和已有模型。保持 Steam 登录并完全退出游戏。解压到可写的本地目录，例如 `D:\ReFrame`，双击 **启动复盘.cmd**。请保留命令行窗口。浏览器未自动打开时，把显示的完整地址复制到本机浏览器。不要公开该临时地址。
+2. 在“安装与设置”选择 Steam 游戏目录中的 `BBCF.exe`。已有 BB IM 或其他 `dinput8.dll` 时点**安装共存版**，让工作台在本地 NTFS 游戏盘的 `BBCF_ReFrame` 下管理独立副本。请勿手动覆盖原插件。无 MOD 时可直接点“安装复盘组件”。详见[安装与卸载说明](AutoReview/README.md#选择安装方式)。
+3. 选录像和模型后开始分析。首次训练新模型时，需要联网下载独立的 CPU 或 CUDA 训练环境。按选项约为 260 MB、2.7 GB 或 3.6 GB。已有匹配模型可跳过训练。查询录像库需要联网。
+4. 游戏引擎在本机结算。录制时保持游戏可见，勿手动切换回合或快进。报告在 `AutoReview\reviews`，下载在 `AutoReview\downloads`。查看[视频与空间要求](AutoReview/VIDEO.md)。请只在离线复盘中使用。
+
+**旧版用户**　单独解压并保留旧目录。定位同一个游戏目录，若提示版本不同，通过工作台更新受管组件。模型仍在原复盘安装目录。索引与当前角色对局匹配的模型无需重新训练。如需迁移历史，请在工作台关闭后完整复制相应报告目录，避免覆盖同名文件。
 
 ## 复盘一次对局
 
@@ -33,24 +48,6 @@ RE:FRAME 用《苍翼默示录 神观之梦》的 Steam 版录像做对比实验
 - **立回、压制和连段的观察时间不同。** 无接触时通常观察 60 帧。防守随硬直延长，命中后尽量跟到受身、恢复或 KO，最长 900 帧。相同起手的连段另算增伤，比较伤害时同时看资源消耗。
 - **Ghost 决策和预设试招分开看。** 试招找到 `623C` 有改善，只说明这一串输入在当前回放中产生了更好的结果。是否成功出招、对手会不会调整压制，需要单独核对。
 - **复盘价值是查看优先级。** 对手不会针对新局面重新选择。分数不能当作胜率、全局最优解或选手真实意图。没有视频的点也可能通过分析。具体门槛见[评分与动态时长](AutoReview/README.md#动态时长与同起手比较)。
-
-## 在 Windows 上运行
-
-需要 Windows 10/11 x64、Steam BBCF **build 11073075**、Git、64 位 Python 3.10+ 和可写的本地目录。生成游戏内对比视频还需要 PATH 中的 FFmpeg、ffprobe 和 libx264。训练器首次运行会在你确认后单独下载 Python、NumPy 与 PyTorch。查询公开录像库需要网络。
-
-1. 把项目放在游戏目录外。用 Visual Studio 2022 的 **x86 Native Tools Command Prompt** 进入仓库根目录。按[完整构建说明](native/README.md)安装 C++ 工具和 Windows SDK，然后运行以下命令。游戏进程为 32 位。
-
-   ```bat
-   py -3 -m pip install pefile==2024.8.26
-   py -3 native\build.py
-   copy /-Y native\out\dinput8.dll .\dinput8.dll
-   ```
-
-2. DLL 应位于 `AutoReview` 文件夹旁。双击 `AutoReview\setup.cmd` 创建工作台环境，然后运行 `AutoReview\start.cmd`。工作台仅监听本机回环地址。请保持启动窗口开启。
-3. 先备份存档和现有模型，登录 Steam 并退出游戏。选择原游戏目录的 `BBCF.exe`。已有 BB IM 或其他 `dinput8.dll` 时使用**安装共存版**，由工作台在 `BBCF_ReFrame` 下管理独立副本。请勿手动覆盖游戏目录里的插件。有关版本检查、硬链接及卸载见[安装方式](AutoReview/README.md#选择安装方式)。
-4. 实际分析由本机游戏引擎结算。采集期间保持游戏可见，不手动切换回合或快进。只在离线复盘中使用。报告保存在 `AutoReview\reviews`，下载保存在 `AutoReview\downloads`。详见[视频与空间说明](AutoReview/VIDEO.md)。
-
-**已用过内部测试版的用户**　公开版本从 0.1.0 开始编号。建议继续保留原工作台、模型和历史目录。只为剪辑既有结果，无需升级或重新训练。新仓库不能直接覆盖旧安装包。
 
 ## 开发与版本计划
 

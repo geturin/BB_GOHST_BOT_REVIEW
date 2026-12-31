@@ -17,6 +17,13 @@ REMOTE = "https://github.com/HaiKamDesu/BBCF-Improvement-Mod.git"
 REVISION = "87439d1f3c7418bec0d3144990fe8acded3347e1"
 PATCH = HERE / "ReFrame-v9.0.1.patch"
 PATCH_SHA256 = "b0cd017a5ee7e29a5e8128d5b0c3fd9834494b39affa5c70a27a3e6354cda467"
+DETOURS_REMOTE = "https://github.com/microsoft/Detours.git"
+DETOURS_REV = "e4bfd6b03e50de46b47abfbd1e46b384f0c5f833"  # v4.0.1, MIT
+DETOURS_SOURCES = ["detours.cpp", "disasm.cpp", "modules.cpp"]
+ADAPTER_SHA256 = {
+    "adapter.cpp": "09010912c3fe8b65fd0d6786e452e747f0b10d4ab3e0b3031c4b65d185e397ff",
+    "detours.h": "e2ca4a7687b9d38d57e437956638e251823762c21ecd39b5a2b9372c9e3bd984",
+}
 # Only the files needed by this build. Keep paths relative for rc.exe and Wine.
 RESOURCES = {
     "Localization.csv": "resource/localization/Localization.csv",
@@ -37,7 +44,7 @@ RESOURCES = {
 }
 PATHS = [
     "BBCF_IM.vcxproj", "LICENSE", "src", "export", "resource/BBCFIM.ico",
-    "depends/detour", "depends/directx_sdk/Include", "depends/directx_sdk/Lib/x86",
+    "depends/directx_sdk/Include", "depends/directx_sdk/Lib/x86",
     "depends/imgui", "depends/miniaudio", "depends/miniz", "depends/winhttpclient",
     "depends/steam_api/public/steam/*.h", "depends/steam_api/redistributable_bin/steam_api.lib",
 ] + [p for p in RESOURCES.values() if not p.startswith("../")]
@@ -56,7 +63,32 @@ def run(args, cwd, **kwargs):
     return subprocess.run(args, cwd=cwd, check=True, **kwargs)
 
 
-def prepare(work, upstream):
+def prepare_detours(src, repo):
+    check(not (src / "depends/detour").exists(), "Legacy Detours must not be present")
+    if repo is None:
+        repo = src.parent / "ms-detours"
+        run(["git", "init", "--quiet", "ms-detours"], src.parent)
+        run(["git", "fetch", "--quiet", "--no-tags", "--depth=1",
+             DETOURS_REMOTE, DETOURS_REV], repo)
+    def blob(path):
+        return run(["git", "cat-file", "blob", DETOURS_REV + ":" + path], repo,
+                   stdout=subprocess.PIPE).stdout
+    license_file = HERE / "Detours-LICENSE.md"
+    check(license_file.read_bytes().replace(b"\r\n", b"\n") == blob("LICENSE.md"),
+          "Detours MIT notice differs from upstream")
+    (src / "detours4").mkdir()
+    for name in ["detours.h"] + DETOURS_SOURCES:
+        (src / "detours4" / name).write_bytes(blob("src/" + name))
+    (src / "detours-compat").mkdir()
+    for name, expected in ADAPTER_SHA256.items():
+        data = (HERE / "detours-compat" / name).read_bytes().replace(b"\r\n", b"\n")
+        check(sha(data) == expected, "Unexpected adapter SHA-256: " + name)
+        (src / "detours-compat" / name).write_bytes(data)
+    print("Checked Microsoft Detours v4.0.1, MIT notice and Win32 adapter.", flush=True)
+    return ["detours4/" + name for name in DETOURS_SOURCES] + ["detours-compat/adapter.cpp"]
+
+
+def prepare(work, upstream, detours=None):
     patch = PATCH.read_bytes().replace(b"\r\n", b"\n")
     check(sha(patch) == PATCH_SHA256, f"Unexpected patch SHA-256: {sha(patch)}")
     (work / "changes.patch").write_bytes(patch)
@@ -110,7 +142,7 @@ def prepare(work, upstream):
         '#define BUILD_GIT_DIRTY 1\n#define BUILD_TIMESTAMP "' + timestamp + '"\n',
         encoding="ascii")
     print("Checked upstream, patch, 316 compilation units and 14 static resources.", flush=True)
-    return src, sources
+    return src, prepare_detours(src, detours) + sources
 
 
 def paths(sdk):
@@ -162,7 +194,7 @@ def resources(src, sdk):
     rc("bundle", "".join(f'{identifier(k)} RCDATA "{v}"\n' for k, v in RESOURCES.items()))
 
 
-def compile_main(src, sources, sdk, jobs):
+def compile_main(src, sources, sdk, jobs, build_smoke=False):
     compiler, linker = tool("cl", sdk), tool("link", sdk)
     options = (HERE / "compile.rsp").read_text("ascii").split()
     linking = (HERE / "link.rsp").read_text("ascii").split()
@@ -176,12 +208,16 @@ def compile_main(src, sources, sdk, jobs):
     obj.mkdir()
     def build(item):
         index, source = item
+        flags = options
+        if source.startswith("detours4/"):
+            flags = [f for f in options if f not in ("/O2", "/sdl")]
+            flags += ["/Od", "/Gy", "/DWIN32_LEAN_AND_MEAN", "/D_WIN32_WINNT=0x0501"]
         out = f"..\\obj\\{index:03d}.obj"
         # A Wine helper can outlive the first compiler process and keep a pipe
         # open. Use per-file logs so one worker is enough for a cold start.
         log = obj / f"{index:03d}.log"
         with log.open("wb") as output:
-            result = subprocess.run(compiler + options + ["/c", source.replace("/", "\\"), "/Fo" + out],
+            result = subprocess.run(compiler + flags + ["/c", source.replace("/", "\\"), "/Fo" + out],
                                     cwd=src, stdout=output, stderr=subprocess.STDOUT)
         if result.returncode or not (obj / f"{index:03d}.obj").is_file():
             sys.stderr.buffer.write(log.read_bytes())
@@ -202,10 +238,35 @@ def compile_main(src, sources, sdk, jobs):
             raise
     (src / "objects.rsp").write_text("\n".join(objects) + "\n", encoding="ascii")
     run(linker + linking + ["@objects.rsp"], src)
+    if build_smoke:
+        # Reuse the same four objects as the DLL, independent of the game and its resources.
+        shutil.copyfile(HERE / "detours-compat/smoke.cpp", src / "detours-compat/smoke.cpp")
+        run(compiler + options + ["/c", "detours-compat\\smoke.cpp", "/Fo..\\smoke.obj"], src)
+        search = [item for item in linking if item.startswith("/LIBPATH:")]
+        run(linker + search + ["/nologo", "/MACHINE:X86", "/SUBSYSTEM:CONSOLE", "/OPT:REF",
+                               "/OPT:ICF", "/INCREMENTAL:NO", "/NODEFAULTLIB:detours.lib",
+                               "/OUT:..\\detours-smoke.exe", "..\\smoke.obj", "kernel32.lib",
+                               "user32.lib", "advapi32.lib"] + objects[:4], src)
+
+
+def verify_detours(link_map):
+    # The first four compilation units have stable numeric object names.
+    # Check their public symbols independently of MSVC's pragma handling.
+    contents = link_map.read_text(encoding="ascii", errors="replace")
+    check("detours.lib" not in contents.lower() and "detours:detours.obj" not in contents.lower(),
+          "Legacy Detours archive present in link map")
+    expected = {"_DetourFunction@8": "003.obj", "_DetourAttach@8": "000.obj",
+                "_DetourTransactionCommit@0": "000.obj", "_DetourCopyInstruction@20": "001.obj"}
+    for row in contents.splitlines():
+        fields = row.split()
+        if len(fields) > 2 and fields[1] in expected:
+            check(fields[-1] == expected.pop(fields[1]), "Unexpected object for " + fields[1])
+    check(not expected, "Missing Detours symbols in link map: " + ", ".join(expected))
 
 
 def verify(src, dll):
     import pefile
+    verify_detours(dll.with_suffix(".map"))
     data = dll.read_bytes()
     pe = pefile.PE(data=data)
     check(pe.FILE_HEADER.Machine == 0x14c and pe.FILE_HEADER.Characteristics & 0x2000
@@ -214,6 +275,10 @@ def verify(src, dll):
     symbols = pe.DIRECTORY_ENTRY_EXPORT.symbols
     check(len(symbols) == 1 and symbols[0].name == b"DirectInput8Create" and not symbols[0].forwarder,
           "Wrong DirectInput exports")
+    for group in ["DIRECTORY_ENTRY_IMPORT", "DIRECTORY_ENTRY_DELAY_IMPORT"]:
+        for entry in getattr(pe, group, []):
+            check(not entry.dll.lower().startswith((b"detours", b"vcruntime", b"msvcp", b"ucrtbase")),
+                  "Unexpected runtime dependency: " + repr(entry.dll))
     expected = {k.upper(): sha((src / path).read_bytes()) for k, path in RESOURCES.items()}
     found = {}
     for kind in pe.DIRECTORY_ENTRY_RESOURCE.entries:
@@ -229,14 +294,17 @@ def verify(src, dll):
     for key in (b"BBSCAN1", b"BBSCAN2", b"BBPROBE1", b"BBTRAIN1", b"BBPAIR 3", b"ReFrame-Progress-v2",
                 "BBCF_IM_REVIEW_STREAM".encode("utf-16le"), "BBCF_IM_REVIEW_MANUAL".encode("utf-16le")):
         check(key in data, "Missing review protocol " + repr(key))
-    return dict(upstream=REVISION, patch_sha256=PATCH_SHA256, dll_sha256=sha(data), resources=found)
+    return dict(upstream=REVISION, patch_sha256=PATCH_SHA256, detours=DETOURS_REV,
+                adapter_sha256=ADAPTER_SHA256, dll_sha256=sha(data), resources=found)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--upstream", type=Path, help="Local Git clone containing the pinned commit")
+    p.add_argument("--detours", type=Path, help="Local Microsoft Detours Git clone containing v4.0.1")
     p.add_argument("--output", type=Path, default=HERE / "out")
     p.add_argument("--prepare-only", action="store_true", help="Verify sources without compiling")
+    p.add_argument("--build-smoke", action="store_true", help="Also build the standalone Win32 adapter test")
     p.add_argument("--cross", type=Path, metavar="SDK", help="Linux only: xwin SDK root")
     p.add_argument("-j", "--jobs", type=int, default=4)
     args = p.parse_args()
@@ -253,15 +321,18 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out, prefix=".rf-") as temp:
         work = Path(temp)
-        src, sources = prepare(work, args.upstream)
+        src, sources = prepare(work, args.upstream, args.detours)
         if args.prepare_only:
             return
         sdk = args.cross.resolve() if args.cross else None
         resources(src, sdk)
-        compile_main(src, sources, sdk, args.jobs)
+        compile_main(src, sources, sdk, args.jobs, args.build_smoke)
         report = verify(src, work / "dinput8.dll")
         (work / "resources.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-        for name in ("dinput8.pdb", "dinput8.dll", "resources.json"):
+        outputs = ["dinput8.pdb", "dinput8.dll", "resources.json"]
+        if args.build_smoke:
+            outputs.append("detours-smoke.exe")
+        for name in outputs:
             os.replace(work / name, out / name)
         print(out / "dinput8.dll", report["dll_sha256"])
 

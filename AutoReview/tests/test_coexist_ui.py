@@ -260,7 +260,7 @@ class CoexistUI(unittest.TestCase):
         self.assertTrue(p.is_visible('#manual'))
         for name in ('runtime','isolate','importbots','backup','privateData'):
             self.assertFalse(p.is_visible('#'+name))
-        self.assertIn('RE:FRAME 0.1.0', p.inner_text('footer'))
+        self.assertIn('RE:FRAME 0.1.1', p.inner_text('footer'))
 
     def test_long_paths_and_busy_controls(self):
         p = self.open(dict(isolated=True, need_backup=True, runtime=PRIVATE, message='请检查。'))

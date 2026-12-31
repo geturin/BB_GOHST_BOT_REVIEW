@@ -252,7 +252,7 @@ progress{accent-color:var(--red);width:100%;height:9px}
 </header>
 <div class="mast"><div class="heading"><div class="eyebrow" id="kicker">REPLAY ANALYSIS</div><h1 id="title">对局复盘</h1><p class="heroDesc" id="lead">只替换一侧的输入，看看当时还能怎么打。</p></div><div class="art" aria-hidden="true"></div></div>
 <div class="flag" id="preview" hidden>界面预览 · 按键、模型、安装状态和任务结果均为合成示例。</div>
-<div id="noticeUpdate" class="flag" hidden><span>请退出游戏后更新到 RE:FRAME 0.1.0。沿用当前安装方式，保留 Ghost、录像和报告。来自 1.4 或更早版本的短片可在复盘记录里选点重录。</span><button id="upgrade">更新复盘组件</button></div>
+<div id="noticeUpdate" class="flag" hidden><span>请退出游戏后更新到 RE:FRAME 0.1.1。沿用当前安装方式，保留 Ghost、录像和报告。来自 1.4 或更早版本的短片可在复盘记录里选点重录。</span><button id="upgrade">更新复盘组件</button></div>
 <div id="err" role="alert" class="flag" hidden></div>
 <div id="task" hidden class="notice"><div class="line"><h3 id="taskTitle" role="status"></h3><div class="row"><button id="useNew" class="link" hidden>用这组训练 →</button><button id="logfolder" class="link" hidden>打开 BBCF_IM 日志目录 ↗</button><button id="result" class="link" hidden>打开报告 ↗</button><button class="link" id="dismiss" hidden>收起</button></div></div><progress id="progress" aria-label="正在处理"></progress><p id="last" class="note"></p><details id="log"><summary>查看运行日志</summary><pre id="logs"></pre></details></div>
 <div id="intro" hidden>
@@ -434,7 +434,7 @@ progress{accent-color:var(--red);width:100%;height:9px}
 <p class="note step">游戏盘按所选片段中最大一段的截图量预留空间。全部 MP4 另占报告所在盘空间，若在同一磁盘，请合计预留。可在复盘记录中选点查看截图空间估算。</p>
 <button id="showlogs" class="link">打开 BBCF_IM 文件夹 ↗</button><br><button id="manual" class="link">手动进入 BB IM ↗</button>
 </section></div>
-<footer class="foot"><div class="row"><small id="installed">正在检查本机安装</small><small>RE:FRAME 0.1.0 · BB IM v9.0.1</small></div><div class="row"><button class="link" id="sample">示例报告 ↗</button><button class="link" id="exit">关闭工作台</button></div></footer>
+<footer class="foot"><div class="row"><small id="installed">正在检查本机安装</small><small>RE:FRAME 0.1.1 · BB IM v9.0.1</small></div><div class="row"><button class="link" id="sample">示例报告 ↗</button><button class="link" id="exit">关闭工作台</button></div></footer>
 </main>
 <script>
 'use strict';
@@ -981,7 +981,7 @@ async function call(action,payload={}){
  }
  if(demo){
    if(['open','demo','scan'].includes(action))openSample();
-   else if(action!=='refresh')fault('这里仅预览界面。实际操作请按 README 完成构建并启动本机工作台。');
+   else if(action!=='refresh')fault('此处只用于预览。使用自己的录像，请解压 Windows 完整包并双击“启动复盘.cmd”。');
    return
  }
  busy=action;

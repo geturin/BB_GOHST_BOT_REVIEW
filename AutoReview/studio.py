@@ -295,7 +295,7 @@ class Studio:
             except (OSError,ValueError):pass
         self.check['outdated']=bool(self.check.get('installed') and self.build_hash and self.build_hash!=self.check['sha256'])
         if self.check['outdated']:
-            self.check['message']='请更新组件以单次启动录完所有选点并逐段清理截图。原有模型、视频与报告保留。'
+            self.check['message']='复盘组件与当前工作台版本不同。退出游戏后可在此更新，保留原有模型、视频和报告。'
         if self.library:
             self.choices=sources(self.library,by_pair=True,exclude_key=(self.selected or {}).get('core'))
         self.collections=replay_library.saved((self.selected or {}).get('core'))
@@ -586,8 +586,12 @@ def serve():
                 server.shutdown();return
     threading.Thread(target=reap,daemon=True).start()
     print('本机复盘工作台已启动，请保持窗口打开。\n'+url,flush=True)
-    if NATIVE:os.startfile(url)
-    else:webbrowser.open(url)
+    try:
+        opened = os.startfile(url) if NATIVE else webbrowser.open(url)
+    except OSError:
+        opened = False
+    if opened is False:
+        print('无法自动打开浏览器，请将上方完整地址复制到本机浏览器。请勿分享该地址。', flush=True)
     try:server.serve_forever()
     finally:server.server_close()
 

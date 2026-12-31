@@ -6,7 +6,7 @@
 
 新版报告允许原局与 Ghost 分别结束。页眉的 `FRAME 001 / 180` 表示这一侧正在播放 180 帧中的第 1 帧。某侧先播完，从下一帧开始会显示红底 `HOLD 180 F` 并保持该侧最后一张画面，直到另一侧播完。两侧均按原速播放。旧片底栏的 `FIRST DIFF +2 F` 和进度条上的白色刻度表示接管后第 3 帧首次改变按键，偏移从 0 开始。它标记的是输入变化，动画可能稍后才发生变化。
 
-请在系统 PATH 中提供 ffmpeg 和 ffprobe。手动操作时先在 AutoReview 目录使用 `.venv\Scripts\activate.bat` 激活环境。外部 Python 需 3.10 以上，FFmpeg 需有 `libx264`、`drawtext`、`tpad` 和 `hstack`。默认查找系统字体，也可以用 `--font "C:\Windows\Fonts\msyhbd.ttc"` 指定字体。默认每侧 960×540，保持原画面比例，外加上下信息栏。可用 `--panel-width 1280` 调整单侧宽度，支持 480 到 1920 之间的 32 的倍数。
+Windows 完整包已带复盘用的 FFmpeg 和 ffprobe。工作台会自动使用。以命令提示符手动操作时，先进入 AutoReview 目录执行 `set "PATH=%CD%\runtime\ffmpeg;%CD%\runtime\python;%PATH%"`。内置版本面向 BMP 截图和 H.264 对比片，其他编码的外部文件可能需要通用版 FFmpeg。源码用户请先配置 PATH 和 Python 环境。外部 Python 需 3.10 以上，FFmpeg 需有 `libx264`、`drawtext`、`tpad` 和 `hstack`。默认查找系统字体，也可以用 `--font "C:\Windows\Fonts\msyhbd.ttc"` 指定字体。默认每侧 960×540，保持原画面比例，外加上下信息栏。可用 `--panel-width 1280` 调整单侧宽度，支持 480 到 1920 之间的 32 的倍数。
 
 ## 在共存版查找画面
 

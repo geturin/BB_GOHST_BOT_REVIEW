@@ -1,12 +1,12 @@
 # RE:FRAME 工作台操作手册
 
-本手册对应公开预发布版 v0.1.0，基于 BB IM v9.0.1。单侧接管，对手继续输入原录像按键。评分用来挑选值得回看的局面。
+本手册对应公开预发布版 v0.1.1，基于 BB IM v9.0.1。单侧接管，对手继续输入原录像按键。评分用来挑选值得回看的局面。
 
-**开始前** 请先按[仓库首页](../README.md)完成环境准备，并在仓库根目录放好[由本地构建得到的复盘 DLL](../native/README.md)。源码包不附运行时、模型、游戏文件或真实录像。只需剪辑既有结果请直接看[剪辑指南](../docs/VIDEO_AGENT.md)。
+**普通玩家**　[下载 Windows 完整包](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.1.1/ReFrame-v0.1.1-Windows-x64.zip) 并完整解压。双击根目录的 **启动复盘.cmd**。完整包带有复盘 DLL 和工作台环境。首次训练依所选设备另外下载训练环境。只需剪辑既有结果请看[剪辑指南](../docs/VIDEO_AGENT.md)。开发者如需从源码构建请看[本地构建说明](../native/README.md)。
 
 ## 已有旧版复盘记录
 
-请保留旧工作台及其 `reviews`、`downloads` 和游戏内的 `BBCF_IM\ReplayAI\Bots`。旧版若在正常使用，可直接在原环境继续复盘。新源码建议放在单独的目录。需要从新工作台查看历史时，退出工作台并将完整的单场目录复制到新目录的 `AutoReview\reviews`，避免同名覆盖。不要将普通 BB IM 的 DLL 当作复盘版组件。
+请保留旧工作台及其 `reviews`、`downloads` 和游戏内的 `BBCF_IM\ReplayAI\Bots`。旧版若在正常使用，可直接在原环境继续复盘。新版本请解压到单独的目录。需要从新工作台查看历史时，退出工作台并将完整的单场目录复制到新目录的 `AutoReview\reviews`，避免同名覆盖。不要将普通 BB IM 的 DLL 当作复盘版组件。
 
 - 在 **复盘记录** 点 **补录全部**，查看未录点和临时空间峰值，点 **录制所选**。例如原有 35 个标记和 3 段已核验视频时，会勾选剩余 32 处，在同一个可见游戏窗口内依次录制。已有报告、核验通过的视频和模型均保留。若该点已有同名视频却无法验证，先将冲突文件移至备份目录再继续。
 - 在 **选点录制** 中可只选个别点，支持按编号和 R1-F1569 等帧号查找。旧的“补导出视频”按钮现在按录制范围补齐缺漏。**仅恢复已录片段** 从已完成的双路截图合成视频，不启动游戏。备份或搬迁旧报告时请保留 report.json、录像、视频和 clip-*.txt 等校验文件。
@@ -27,7 +27,7 @@
 ## 第一次使用
 
 1. 使用 Windows 10/11 x64 和可正常启动的 Steam BBCF build 11073075。先备份存档，保持 Steam 登录，完全退出游戏。请使用可写的普通本地磁盘目录。工具拒绝网络盘、符号链接和重解析路径。
-2. 将整个包解压到游戏目录外的短路径，例如 D:\ReFrame，双击 **AutoReview\start.cmd**。不要直接运行压缩包内的文件，也不要先手动拷贝 DLL。工作台使用本机默认浏览器，只监听 127.0.0.1 的临时端口。保持启动器命令行窗口打开。浏览器没打开时可把窗口里完整的本地地址复制进浏览器。不要分享这个地址。
+2. 将整个包解压到游戏目录外的短路径，例如 D:\ReFrame，双击根目录 **启动复盘.cmd**。不要直接运行压缩包内的文件，也不要先手动拷贝 DLL。工作台使用本机默认浏览器，只监听 127.0.0.1 的临时端口。保持启动器命令行窗口打开。浏览器没打开时可把窗口里完整的本地地址复制进浏览器。不要分享这个地址。
 3. 工作台会查找 Steam 游戏目录。手动定位时，在 **安装与设置** 选择 Steam 安装目录中的 `BBCF.exe`。已有 BB IM 也选这个文件。按工作台显示的安装方式继续，详见下表。不要把 `BBCF_ReFrame` 内的副本当作原游戏定位。
 4. **对局复盘 → 选择录像**，打开自己的 .dat。选 Technical 操作的 P1 或 P2，点 **找 A 对 B 的录像**。系统将接管侧作为 A、另一侧作为 B。切换接管侧会反转查询。若没有自己的录像，也可从 **录像库** 直接选择双方角色。已下载组内点 **选录像 → 载入这场复盘** 可指定原局。
 5. **查找选手 → 选一人 → 筛选并逐场勾选录像**，也可以点 **批量下载最近录像**。下载后点 **用这组训练**，选设备并确认首次下载，再点 **开始训练**。训练完成后回到 **对局复盘**，选择同一对局的 Ghost。建议先试 **快速试跑**。
@@ -162,10 +162,10 @@
 
 ## 命令行与验证
 
-在 AutoReview 目录运行，视频需要 PATH 中能找到 ffmpeg 和 ffprobe，路径替换成本机实际值。命令行的 `--game` 指向复盘实际使用的目录，共存版例如 `D:\BBCF\BBCF_ReFrame`。工作台界面定位游戏时仍选原目录的 `BBCF.exe`。--out 必须指向不存在的目录。省略 --run 只做前置检查。--install 安装标记，--video 自动录制并合成。
+在 AutoReview 目录运行，完整包先在命令提示符执行 `set "PATH=%CD%\runtime\ffmpeg;%PATH%"`，源码用户将 FFmpeg 与 ffprobe 加入 PATH，路径替换成本机实际值。命令行的 `--game` 指向复盘实际使用的目录，共存版例如 `D:\BBCF\BBCF_ReFrame`。工作台界面定位游戏时仍选原目录的 `BBCF.exe`。--out 必须指向不存在的目录。省略 --run 只做前置检查。--install 安装标记，--video 自动录制并合成。
 
 ```bat
-".venv\Scripts\python.exe" -B -X utf8 scan.py --game "D:\BBCF" --replay "D:\replays\match.dat" --side 1 --bot 76561198000000000_0 --out "D:\Review01" --limit 180 --trials 3 --defense standard --scope unique --run --install --video
+"runtime\python\python.exe" -B -X utf8 scan.py --game "D:\BBCF" --replay "D:\replays\match.dat" --side 1 --bot 76561198000000000_0 --out "D:\Review01" --limit 180 --trials 3 --defense standard --scope unique --run --install --video
 ```
 
 --scope 支持 unique、all 和 smart，使用工作台管理的安装。命令行的 --defense 可选 off、light、standard 或 deep，省略时沿用旧版关闭状态。启用时须使用动态分析。想更密集扫描可调整 --stride 和 --limit，单批最多 512 点。默认启用动态分析。显式给出 --horizon 30 至 240 可切换回旧版固定窗口。--gap、--threshold、--seed 管理间距、门槛和种子。--timeout 默认每个后台进程 3600 秒，超时只停止本工具创建的那个后台进程。自动录制另有最多 600 秒等待限制，不会强制终止可见游戏。手动视频流程见 VIDEO.md。

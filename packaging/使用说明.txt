@@ -1,0 +1,46 @@
+RE:FRAME v0.1.1  |  BBCF 录像复盘工作台  |  Windows x64 预发布
+
+先把整个 ZIP 解压到游戏目录外的普通本地文件夹，再双击“启动复盘.cmd”。
+例如 D:\ReFrame\。请保持启动窗口打开。不要从压缩包内运行。
+无需预装 BB IM、Python、FFmpeg 或编译工具。不要手动替换游戏目录中的 DLL。
+
+第一步　连接游戏
+
+  使用合法的 Steam 版 BBCF build 11073075，Windows 10 或 11 x64。
+  先备份存档与已有模型，保持 Steam 登录，退出游戏。
+  工作台会自动打开本机浏览器。未自动弹出时，将命令行中的完整地址复制到本机浏览器。
+  该地址含临时会话令牌，请勿公开。工作台关闭后原地址会失效。
+  在“安装与设置”中选择原 Steam 游戏目录下的 BBCF.exe。
+  原来装有 BB IM 或其他插件时，请点“安装共存版”，不要先删除原 MOD。
+  共存版需要可写的本地 NTFS 游戏盘。工作台会为复盘单独准备 BBCF_ReFrame 目录。
+  游戏为 32 位进程，配套 dinput8.dll 是 32 位。工作台与视频工具使用 64 位。
+  若文件与 Steam 原版不同，请先了解差异来源。不要使用来历不明的游戏程序。
+
+第二步　选录像与 Ghost
+
+  从“对局复盘”载入一场 .dat，选择希望被接管的一侧。
+  有符合角色对局的模型时可直接选用。没有模型时前往“录像库”，按角色、对手和选手筛选。
+  “载入这场复盘”选择你要分析的原局。“用这组训练”使用同一选手的多场录像训练模型。
+  访问录像库需要联网。首次训练会在确认后下载独立训练工具，CPU 约 260 MB，
+  NVIDIA CUDA 12.4 约 2.7 GB，CUDA 12.8 约 3.6 GB。实际体积以本机提示为准。
+  本包不附游戏、个人录像和预训练模型。只想了解报告时，可以直接打开 AutoReview\demo.html。
+
+第三步　分析与导出
+
+  建议先“快速试跑”，再做“全场分析”。按需要选择抗压搜索深度和视频录制范围。
+  录制期间保持游戏窗口可见，不要快进、切换回合或手动操作。每个点合成成功后清理该段临时截图。
+  报告在 AutoReview\reviews，下载在 AutoReview\downloads。请预留截图、训练工具和 MP4 存储空间。
+  对手沿用原录像输入。抗压试招与 Ghost 决策分开显示。结果只供离线复盘和练习参考。
+
+旧用户
+
+  请单独解压并保留原工作台目录。定位同一游戏目录后，若提示组件版本不同，
+  退出游戏并通过工作台更新复盘组件。更新只操作受管 DLL 和清单，保留原有模型。
+  保留旧工作台下的 reviews 和 downloads。如需迁移，退出工作台并按目录完整复制，勿覆盖同名文件。
+  如遇启动失败或杀毒提示，请先核对来源和 SHA-256，不要关闭系统保护。此预发布包未进行代码签名。
+
+本项目由社区独立维护，基于 BBCF Improvement Mod v9.0.1。许可、依赖和构建记录见 licenses。
+项目与源代码  https://github.com/geturin/BB_GOHST_BOT_REVIEW/tree/v0.1.1
+使用手册      https://github.com/geturin/BB_GOHST_BOT_REVIEW/blob/v0.1.1/AutoReview/README.md
+发布与校验    https://github.com/geturin/BB_GOHST_BOT_REVIEW/releases/tag/v0.1.1
+对应源码      https://github.com/geturin/BB_GOHST_BOT_REVIEW/tree/downloads/v0.1.1/sources

@@ -1,0 +1,7 @@
+Droid Sans, Version 1.00
+Digitized data copyright © 2007, Google Corporation.
+Manufacturer: Ascender Corporation
+Licensed under the Apache License, Version 2.0
+http://www.apache.org/licenses/LICENSE-2.0
+
+See Apache-2.0.txt for the license text.
