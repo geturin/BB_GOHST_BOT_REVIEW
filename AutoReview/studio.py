@@ -114,22 +114,13 @@ def list_models(game, *, browse=False):
         except (OSError,ValueError,KeyError,configparser.Error):pass
     return result
 
-def book_list(game, runtime, installed, models):
-    """Mixed-matchup and original IM collections can be inspected but never dispatched."""
+def book_list(game,runtime,installed):
+    """Offer local recordings for read-only browsing, independently of scan eligibility."""
     books=[]
     for root,original in ((runtime,False),(game,True)):
         if not root or (not original and not installed) or (original and installed and game==runtime):continue
         for model in list_models(root,browse=True):
-            key=model['key']
-            folder=root/'BBCF_IM'/'ReplayAI'/'Bots'/key
-            similarity=None
-            if (folder/'scorecard.txt').is_file():
-                import route_training
-                try:similarity=round(route_training._validate_score(folder/'scorecard.txt'),1)
-                except (ValueError,OSError,IndexError):pass
-            books.append(dict(**model,similarity=similarity,book=('im:' if original else '')+key,original=original,
-                playable=not original and model in models,scorer=(folder/'routescore.bin').is_file(),
-                edges=(folder/'stepedges.tsv').is_file(),scorecard=(folder/'scorecard.txt').is_file()))
+            books.append(dict(**model,book=('im:' if original else '')+model['key'],original=original))
     return books
 
 
@@ -300,7 +291,7 @@ def studio_html(mode='live'):
 class Studio:
     def __init__(self):
         self.hardware=hardware.choice(hardware.query())
-        self.book=None;self.books=[];self.directory=self.matches=self.local_matches=None;self.catalog={};self.included=included_counts()
+        self.directory=self.matches=self.local_matches=None;self.catalog={};self.included=included_counts()
         self.build_hash=hashlib.sha256(files._read(DLL,96<<20)).hexdigest() if DLL.is_file() else ''
         self.game=coexist.original_root(discover());self.backup=None;self.replay=self.library=None;self.choices=[];self.selected=None
         self.job=dict(running=False,log=[],title='',error='',result='',id='')
@@ -319,8 +310,7 @@ class Studio:
             self.choices=sources(self.library,by_pair=True,exclude_key=(self.selected or {}).get('core'))
         self.collections=replay_library.saved((self.selected or {}).get('core'))
         self.models=list_models(self.runtime) if self.game and self.check.get('installed') else []
-        self.books=book_list(self.game,self.runtime,self.check.get('installed'),self.models)
-        if self.book and not any(self.book.bot==self.book_path(m) for m in self.books):self.book=None
+        self.books=book_list(self.game,self.runtime,self.check.get('installed'))
         self.trainers=[]
         if self.check.get('installed'):
             import ghost_setup
@@ -387,8 +377,7 @@ class Studio:
                     self.job['running']=False;self.touch=time.monotonic()
         threading.Thread(target=work,daemon=False).start()
     def run(self,label,args,out=None):
-        kind={'combo_probe.py':'combo_probe','route_training.py':'routes'}.get(args[0],'')
-        self.job=dict(running=True,title=label,log=[],result='',id=secrets.token_hex(6),error='',kind=kind)
+        self.job=dict(running=True,title=label,log=[],result='',id=secrets.token_hex(6),error='')
         def work():
             try:
                 proc=subprocess.Popen([sys.executable,'-B','-X','utf8','-u',*map(str,args)],cwd=ROOT,
@@ -400,7 +389,7 @@ class Studio:
                 if proc.wait():raise ValueError(self.job['log'][-1] if self.job['log'] else '任务未完成，请检查设置')
                 if out:
                     issue=out/'export-error.txt'
-                    if args[0] in ('scan.py','combo_probe.py') and issue.exists() and not (out/'with-video.html').is_file():
+                    if args[0]=='scan.py' and issue.exists() and not (out/'with-video.html').is_file():
                         self.job['error']='报告已生成，导出遇到问题。'+issue.read_text('utf-8')[:360]
                     self.job['result']=out.name
             except Exception as e:
@@ -408,40 +397,10 @@ class Studio:
                 if out and (out/'report.html').is_file():self.job['result']=out.name
             finally:
                 with self.lock:
-                    try:
-                        self.refresh()
-                        if self.book and kind:self.book.refresh(STORE)
+                    try:self.refresh()
                     except Exception as e:self.job['error']=str(e)
                     self.job['running']=False;self.touch=time.monotonic()
         threading.Thread(target=work,daemon=False).start()
-    def book_path(self,model):
-        return (self.game if model['original'] else self.runtime)/'BBCF_IM'/'ReplayAI'/'Bots'/model['key']
-
-    def combo_model(self,body):
-        model=next((m for m in self.books if m['book']==body.get('book')),None)
-        files._require(model is not None,'请重新选择有效的本地模型')
-        return model
-
-    def read_book(self,model):
-        import combo_studio
-        path=self.book_path(model)
-        self.job=dict(running=True,title='提取连段',log=[],result='',id=secrets.token_hex(6),
-                      error='',kind='combo_read',book=model['book'])
-        self.book=None
-        def log(message):
-            with self.lock:self.job['log']=(self.job['log']+[str(message)[:600]])[-60:]
-        def work():
-            try:
-                log('正在按回合读取原始训练记录…')
-                book=combo_studio.Library(path,STORE,log)
-                log(f"已读取 {book.data['games']} 场录像，找到 {len(book.data['routes'])} 条路线，含单击与尝试。")
-                with self.lock:self.book=book
-            except Exception as exc:
-                with self.lock:self.job['error']=str(exc)[:600]
-            finally:
-                with self.lock:self.job['running']=False;self.touch=time.monotonic()
-        threading.Thread(target=work,daemon=False).start()
-
     def ask(self,body):
         action=body.get('action')
         if action=='state':return
@@ -454,12 +413,13 @@ class Studio:
         if action=='collection_folder':
             row=replay_library.get(body['key'])
             open_file(replay_library.ROOT/row['key']);return
-        if action=='combo_read':self.read_book(self.combo_model(body));return
-        if action=='combo_page':
-            model=self.combo_model(body)
-            files._require(self.book is not None,'请先读取连段库')
-            self.book.check(self.book_path(model))
-            return self.book.page(body)
+        if action=='combos':
+            import combo_library
+            model=next((m for m in self.books if m['book']==body.get('book')),None)
+            files._require(model is not None,'请重新选择有效的本地模型')
+            root=self.game if model['original'] else self.runtime
+            folder=files._local(root/'BBCF_IM'/'ReplayAI'/'Bots'/model['key'])
+            return combo_library.build(folder,log=lambda _:None)
         if action=='refresh':self.refresh();return
         if action=='demo':open_file(ROOT/'demo.html');return
         if action=='quit':return
@@ -497,6 +457,10 @@ class Studio:
             if body.get('key') not in {h['key'] for h in self.history}:raise ValueError('没有这份复盘')
             out=files._local(STORE/body['key'])
             if action=='folder':open_file(out);return
+            # Keep already-generated 0.2.0 reports readable in their original format.
+            if any(h.get('probe') and h['key']==body['key'] for h in self.history):
+                files._require(action=='open','旧版测试记录仅支持打开已保存的报告')
+                open_file(best_report(out));return
             if action=='catalog':return video_catalog(out)
             if action=='open':
                 try:view=playback_page(out,*report_status(out))
@@ -573,32 +537,8 @@ class Studio:
             args=ghost_cmd(game,src,folder,self.replay,body.get('consent') is True,
                            device,(self.hardware['gpu'] or {}).get('index',0))
             args+=['--opponent',str(opponent),'--minimum',str(minimum)]
-            if body.get('routes') is True:args.append('--routes')
             if row:args.append('--display-name='+row['name'])
             self.run('训练 Ghost',args);return
-        if action in ('combo_probe','routes'):
-            model=self.combo_model(body)
-            files._require(model['playable'] and model['key'] in {m['key'] for m in list_models(game)},
-                           '请使用复盘目录内的单一对局模型')
-            if action=='routes':
-                device=body.get('device')
-                files._require(device in self.trainers,'请先安装所选的训练工具')
-                cmd=['route_training.py','--game',game,'--bot',model['key'],'--device',device]
-                if device!='cpu':cmd+=['--gpu-index',str((self.hardware['gpu'] or {}).get('index',0))]
-                self.run('专项训练与评测',cmd);return
-            files._require(self.book is not None,'请先读取连段库')
-            self.book.check(self.book_path(model))
-            sample=self.book.sample(body.get('sample'))
-            files._require(sample['hits']>0 and sample['cached'],'需要首击命中且有原始缓存的样本')
-            files._require(re.fullmatch(files.NAME,sample['file']),'录像缓存名无效')
-            n=body.get('trials')
-            files._require(type(n) is int and 1<=n<=9,'请选 1 到 9 次测试')
-            STORE.mkdir(exist_ok=True);files._local(STORE)
-            out=STORE/datetime.now().strftime('review-%Y%m%d-%H%M%S-%f')
-            cmd=['combo_probe.py','--game',game,'--bot',model['key'],'--source',sample['file'],
-                 '--round',str(sample['round']),'--frame',str(sample['frame']),'--out',out,'--trials',str(n),'--run']
-            if body.get('video') is True:cmd.append('--video')
-            self.run('连段复现测试',cmd,out);return
         if action=='record':
             import render
             report=json.loads(files._read(out/'report.json',64<<20))
@@ -648,7 +588,7 @@ def serve():
                     request=json.loads(self.rfile.read(n))
                     payload=ui.ask(request);response=ui.snapshot()
                     if request.get('action')=='catalog':response['catalog']=payload
-                    if request.get('action')=='combo_page':response['combo']=payload
+                    if request.get('action')=='combos':response['combo']=payload
                     stop=request.get('action')=='quit'
                 except Exception as e:response={**ui.snapshot(),'error':str(e)[:600]}
                 self.send_data(json.dumps(response,ensure_ascii=False).encode())

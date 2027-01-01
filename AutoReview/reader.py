@@ -30,7 +30,6 @@ ext_dt = np.dtype([
 # BotData::FrameComboPacked describes the combo *received* by each side.
 _combo = np.dtype([("time", "<i2"), ("proration", "<i2"), ("hits", "u1")])
 combo_dt = np.dtype([("s", _combo), ("o", _combo)])
-victim_dt = np.dtype([("s", "<i2", (20,)), ("o", "<i2", (20,))])
 
 _HEADER = struct.Struct("<IHBBII4x31sB")
 _MAGIC = 0x53494142
@@ -123,17 +122,15 @@ def _decode(stream, number, size, count, *, with_combo=False):
     if not with_combo:
         return basic
     start = count * (frame_dt.itemsize + ext_dt.itemsize + 84 + 96)
-    return (*basic, _array(data, count, start, combo_dt),
-            _array(data, count, start + count * combo_dt.itemsize, victim_dt))
+    return (*basic, _array(data, count, start, combo_dt))
 
 
-def segments(bot, *, with_side=False, with_combo=False, only=None):
+def segments(bot, *, with_side=False, with_combo=False):
     """Yield (filename, opponent character ID, frames, extras), one native v8 segment at a time.
 
     The read-only arrays are independent across iterations. A replay may span
     multiple rounds or gaps. Keep those boundaries when making training windows.
-    with_combo appends combo and victim arrays before the optional side.
-    only selects a single identifier in the checked index, never a path.
+    with_combo appends the packed combo counters before the optional side.
     """
     folder = Path(bot)
     try:
@@ -144,8 +141,6 @@ def segments(bot, *, with_side=False, with_combo=False, only=None):
             except FileNotFoundError:
                 manifest = None
             for number, offset, size, count, name, opp in _index(stream, manifest):
-                if only is not None and name != only:
-                    continue
                 stream.seek(offset)
                 data = _decode(stream, number, size, count, with_combo=with_combo)
                 if with_side:

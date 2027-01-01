@@ -192,16 +192,14 @@ class NewStudio(unittest.TestCase):
                 with p.expect_response(lambda r:r.url.endswith('/action') and r.request.post_data_json.get('action')=='train'):p.click('#build')
                 args=run.call_args[0][1]
                 self.assertIn('--replays',args)
+                self.assertNotIn('--routes',args)
                 self.assertEqual(args[args.index('--character')+1],'1')
                 corpus=ghost_setup.corpus(replays=Path(args[args.index('--replays')+1]),player=int(args[args.index('--player')+1]),character=1)
                 self.assertEqual(len(corpus.picks),30 if screenshot else 6)
                 self.assertTrue(all(entry.chars[1-entry.side]==0 for entry in corpus.picks))
                 self.assertEqual(studio.Studio().collections[0]['count'],30 if screenshot else 6)
-                self.assertIn('--routes',args)
-                with patch.object(ghost_setup,'build',return_value='123456_1') as worker, patch('route_training.train') as supplement:
+                with patch.object(ghost_setup,'build') as worker:
                     ghost_setup.main(args[1:])
-                    self.assertEqual(supplement.call_args.args[1],'123456_1')
-                    self.assertEqual(supplement.call_args.kwargs['device'],args[args.index('--device')+1])
                     self.assertEqual(len(worker.call_args.args[1].picks),30 if screenshot else 6)
                     self.assertTrue(all(g.chars[1-g.side]==0 for g in worker.call_args.args[1].picks))
                 self.assertEqual(args[args.index('--opponent')+1],'0')

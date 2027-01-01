@@ -184,20 +184,6 @@ video{display:block;width:100%;max-height:64vh;margin:12px 0;background:var(--in
  .point .wrap{display:block}
  #detailContext{font-size:13px}
 }
-#probeQueue{max-height:calc(100vh - 140px);overflow:auto}
-#probeQueue button{display:block;width:100%;border:0;border-bottom:1px solid var(--line);padding:11px 12px;text-align:left}
-#probeQueue button[aria-current=true]{background:var(--tint);color:var(--red);box-shadow:inset 4px 0 var(--red)}
-#probeQueue small{display:block;color:inherit;font-weight:400;overflow-wrap:anywhere;margin-top:4px}
-#probeQueue button:disabled{opacity:1;color:var(--gray)}
-#probeRoute{margin:12px 0 6px}
-#probeRoute>div{display:grid;grid-template-columns:60px minmax(0,1fr);margin-bottom:5px;align-items:baseline}
-#probeRoute .flex{gap:4px}
-#probeRoute button{padding:4px 7px;max-width:100%;overflow-wrap:anywhere;font:600 14px/1.4 var(--mono);border-color:var(--line)}
-#probeRoute button:hover{border-color:var(--ink)}
-#probeRoute p{margin-top:6px}
-@media(max-width:850px){
- #probeQueue{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));max-height:185px}
-}
 </style>
 </head>
 <body>
@@ -265,7 +251,6 @@ video{display:block;width:100%;max-height:64vh;margin:12px 0;background:var(--in
    <p class="hint">按复盘价值降序排列，分数不表示胜率。</p>
   </div>
   <nav id="queue" aria-label="复盘点列表"></nav>
-  <nav id="probeQueue" hidden aria-label="复测种子列表"></nav>
  </aside>
  <section class="card" id="detail" aria-label="选中分支的比较">
   <div class="flex between"><div class="flex"><span class="index" id="ordinal"></span><h2 id="kind"></h2></div><span class="label mono" id="anchor"></span></div>
@@ -284,7 +269,6 @@ video{display:block;width:100%;max-height:64vh;margin:12px 0;background:var(--in
    <button id="otherChoices" hidden>查看同一节点的全部试招 ↑</button>
    <div class="flex" id="seedInfo"><span id="runScore"></span><span id="turn" class="label"></span></div>
   </div>
-  <div id="probeRoute" hidden aria-live="polite"></div>
   <div class="flex between" style="margin-top:16px"><div class="numbers"><output id="frame" for="position"></output><span id="offset"></span></div><span id="differences" class="gold"></span></div>
   <video id="clip" hidden muted controls playsinline preload="metadata" aria-label="原录像与 Ghost 的本地并排录像"></video>
   <div class="deck" id="deck">
@@ -331,8 +315,6 @@ video{display:block;width:100%;max-height:64vh;margin:12px 0;background:var(--in
 'use strict';
 const $ = id => document.getElementById(id);
 const report = JSON.parse($('report').textContent);
-const reproduction = report.probe;
-const continuation = reproduction?.mode==='continue';
 const points = [...report.points].sort((a,b) => b.score-a.score || a.round-b.round || a.frame-b.frame);
 const text = (id,value) => { $(id).textContent=value; };
 const item = (type,value,cls='') => {const el=document.createElement(type);el.textContent=value;el.className=cls;return el;};
@@ -459,65 +441,6 @@ if(location.protocol==='file:'&&!report.demo&&Array.isArray(report.videos)){
    clips.set(i,{url:(report.context_videos?.[id]?'videos-context/':'videos/')+id+'.mp4',name:id+'.mp4'});
  });
 }
-const verdicts={matched:'复现原序列',different:'路线不同',drop:'提前结束',extended:'成功续击',single:'未续击',invalid:'校验未通过'};
-function probeInit(){
- const d=reproduction;
- text('mode','训练样本');
- $('tested').nextElementSibling.textContent='测试次数';
- $('kept').nextElementSibling.textContent='有效次数';
- text('kept',d.valid);
- text('criteria','从训练录像的同一首击命中帧开始，固定对手按键。'+
-  (continuation?'原局只有一击，统计连击结束前能否追加命中。':'按连续命中时的动作和顺序逐击核对，时机与伤害可以不同。')+
-  '投射物等间接攻击显示命中时角色所在的动作。结果只适用于该样本，无法预测其他对局的成功率。');
- $('criteria').hidden=false;
- document.querySelector('.note').hidden=true;
- document.querySelector('.aside-head').replaceChildren(item('h2','逐次结果'),item('p','选择一次复测查看输入。校验未通过的种子不计入比例。','hint'));
- $('queue').hidden=true;
- const queue=$('probeQueue');queue.hidden=false;
- for(const entry of d.runs){
-  const b=item('button','');
-  b.append(item('b',verdicts[entry.status]+(entry.representative?' · 代表':'')),
-   item('small','种子 '+entry.seed+(entry.damage==null?'':'　'+number(entry.damage)+' HP'),'mono'),
-   item('small',entry.ghost_route||entry.diagnosis));
-  const index=points[0].runs.findIndex(r=>r.seed===entry.seed);
-  b.disabled=index<0;
-  b.onclick=()=>selectSeed(index);
-  queue.append(b);
- }
-}
-function probeDetail(r){
- const d=reproduction,entry=d.runs.find(x=>x.seed===r.seed),box=$('probeRoute');
- for(const [j,button] of [...$('probeQueue').children].entries()){
-  if(d.runs[j].seed===r.seed)button.setAttribute('aria-current','true');
-  else button.removeAttribute('aria-current');
- }
- text('runScore',verdicts[entry.status]);
- text('turn',continuation?'单发起手':'相同起手');
- text('reason',entry.diagnosis+' 原局 '+r.original.dealt+' HP，Ghost '+r.ghost.dealt+' HP。');
- box.hidden=false;box.replaceChildren();
- function line(title,items,style=''){
-  const lane=item('div',''),links=item('span','','flex');
-  lane.append(item('b',title,style),links);
-  for(const x of items){
-   const b=item('button',(x.label?x.label+' · ':'')+'F'+x.frame);
-   b.title=(x.action?x.action+' · ':'')+'查看该帧输入';
-   b.onclick=()=>jump(x.frame-point().frame);
-   links.append(b);
-  }
-  box.append(lane);
- }
- line('原局',d.original_hits,'blue');
- line('Ghost',entry.hits,'teal');
- if(entry.drop_frame!=null)line('结算',[{frame:entry.drop_frame}]);
- if(entry.switched.length)line('换段',entry.switched.map(frame=>({frame})));
- if(entry.az){
-  const x=entry.az,frames=xs=>xs.length?xs.map(f=>'F'+f).join('、'):'未见';
-  box.append(item('p','236D 输入迹象 '+frames(x.presses)+'　动作 '+frames(x.moves)+
-   '　命中 '+frames(x.connected)+'　冲刺 '+frames(x.dashes),'mono'));
-  box.append(item('p','指令识别包含接管前的预输入。这里只显示与取消相关的迹象，不能证明指令受理或掉连原因。','hint'));
- }
- box.append(item('p','点击动作或帧号查看输入。结算帧无后续输入时定位到末次按键。'+(entry.switched.length?'换段表示模型在连击期间报告了片段切换。':''),'hint'));
-}
 function header(){
  text('title',report.title);document.title=report.title+' · BBCF';
  text('matchup',report.matchup.replace(/\s*\/\s*/, '   vs   '));text('side','复盘 P'+report.side);
@@ -531,7 +454,6 @@ function header(){
   if(search&&search.level!=='off')text('criteria','Ghost · '+$('criteria').textContent);
   $('criteria').hidden=false;
  }
- if(reproduction)probeInit();
  if(report.demo){$('demo').hidden=false;text('mode','合成演示');$('mode').classList.add('demo');}
  $('empty').hidden=points.length!==0;$('layout').hidden=points.length===0;
 }
@@ -626,7 +548,6 @@ function filterPoints(choose=true){
 }
 function initFilters(){
  if(!points.length)return;
- if(reproduction){selectPoint(0,false);return;}
  $('filters').hidden=false;
  for(const group of ['',...categories]){
   const count=meta.filter(m=>!group||m.group===group).length;
@@ -708,14 +629,6 @@ function selectPoint(i,focus){
  hold('score',number(p.score),'/ 100');text('passlabel',probe?'本处试招':p.route?'同起手增伤':'达标次数');
  if(probe)hold('improved',entry?.options.length??1,'种');
  else hold('improved',(p.route?p.better:p.improved)+' / '+p.attempts,'次');
- if(reproduction){
-  const d=reproduction,n=continuation?d.continued:d.matched;
-  $('score').previousElementSibling.textContent=continuation?'续击率':'复现率';
-  hold('score',number(100*n/d.valid),'%');
-  text('passlabel',continuation?'成功续击':'序列相同');
-  hold('improved',n+' / '+d.valid,'次');
-  text('passInfo','仅统计通过校验的分支。对比视频对应综合分居中的代表种子。');
- }
  hold('median',delta(p.median),'HP');$('median').className=tint(p.median);
  $('seed').replaceChildren();
  p.runs.forEach((r,j)=>{const opt=item('option',String(r.seed)+(j===p.representative?' · 代表':''));opt.value=j;$('seed').append(opt);});
@@ -755,7 +668,6 @@ function selectSeed(j){
   text('runScore',r.name+' · '+r.command+' · '+clockLabel(r.offset));
  }
  text('turn',p.defense?'预设试招':r.combo?'同起手连段':r.turn?'符合反击判据':r.phase||'未触发反击判据');
- if(reproduction)probeDetail(r);
  $('turn').className='label'+(r.turn?' positive':'');
  text('length',r.original_length?'原局 '+r.original_length+' F / '+(p.defense?'试招':'Ghost')+' '+r.length+' F':'共同 '+r.length+' 帧');
  diffs=r.inputs.flatMap(([a,g],i)=>a===g||i>=r.original_length?[]:[i]);
@@ -815,7 +727,7 @@ function outcomes(){
  const labels={hp:'净血差',control:'受压时间',counter:'反击',heat:'热量',od:'OD',ko:'KO',escape:'抗压改善',barrier:'屏障'};
  const parts=Object.entries(labels).filter(([key])=>Number.isFinite(r.parts?.[key]))
              .map(([key,label])=>label+' '+delta(r.parts[key]));
- $('parts').hidden=!!reproduction||!parts.length;
+ $('parts').hidden=!parts.length;
  text('parts',parts.length?'改善分构成（封顶及 KO 修正前） · '+parts.join(' · '):'');
 }
 function showFrame(i,seek=true){
