@@ -1,0 +1,3 @@
+30f5b10c8b8e09d6b4137addbd68929f0fc0096212b60787473575163c8d1533  ReFrame-v0.2.1-Patch.zip
+ca956f7de1c664b3c04686abfb3c159e805ba336f91b0e8b8c7cfb8bbd7204c9  ReFrame-v0.2.1-Windows-x64.zip
+ca44174eb63ea53a062149d740bae68afbfc37e0cd1c402917cc496c4a8ab661  ReFrame-Preview-v0.2.1.html
