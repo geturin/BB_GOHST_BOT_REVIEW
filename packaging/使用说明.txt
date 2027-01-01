@@ -1,4 +1,4 @@
-RE:FRAME v0.2.1  |  BBCF 录像复盘工作台  |  Windows x64 预发布
+RE:FRAME v0.2.2  |  BBCF 录像复盘工作台  |  Windows x64 预发布
 
 先把整个 ZIP 解压到游戏目录外的普通本地文件夹，再双击“启动复盘.cmd”。
 例如 D:\ReFrame\。请保持启动窗口打开。不要从压缩包内运行。
@@ -23,6 +23,8 @@ RE:FRAME v0.2.1  |  BBCF 录像复盘工作台  |  Windows x64 预发布
   “载入这场复盘”选择你要分析的原局。“用这组训练”使用同一选手的多场录像训练模型。
   访问录像库需要联网。首次训练会在确认后下载独立训练工具，CPU 约 260 MB，
   NVIDIA CUDA 12.4 约 2.7 GB，CUDA 12.8 约 3.6 GB。实际体积以本机提示为准。
+  “开始训练”会自动进行留出训练、连段衔接实测及评测。采集满 100 场后还会训练路线评分模型。
+  游戏分阶段在后台加速结算，无需操作，保持 Steam 和工作台开启。升级不会自动训练旧模型。
   本包不附游戏、个人录像和预训练模型。只想了解报告时，可以直接打开 AutoReview\demo.html。
 
 第三步　分析与导出
@@ -39,16 +41,16 @@ RE:FRAME v0.2.1  |  BBCF 录像复盘工作台  |  Windows x64 预发布
 
 旧用户
 
-  v0.1.1 和 v0.2.0 可退出工作台，将补丁内 ReFrame-v0.2.1-Patch 的内容复制到旧工作台根目录。
-  合并文件夹并覆盖同名文件，无需替换 DLL。页脚应显示 RE:FRAME 0.2.1。
+  v0.1.1、v0.2.0 和 v0.2.1 可退出工作台，将补丁内 ReFrame-v0.2.2-Patch 的内容复制到旧工作台根目录。
+  合并文件夹并覆盖同名文件，无需替换 DLL。页脚应显示 RE:FRAME 0.2.2。
 
-  请单独解压并保留原工作台目录。定位同一游戏目录后，若提示组件版本不同，
+  早期 v1.x 请单独解压完整包并保留原工作台目录。定位同一游戏目录后，若提示组件版本不同，
   退出游戏并通过工作台更新复盘组件。更新只操作受管 DLL 和清单，保留原有模型。
   保留旧工作台下的 reviews 和 downloads。如需迁移，退出工作台并按目录完整复制，勿覆盖同名文件。
   如遇启动失败或杀毒提示，请先核对来源和 SHA-256，不要关闭系统保护。此预发布包未进行代码签名。
 
 本项目由社区独立维护，基于 BBCF Improvement Mod v9.0.1。许可、依赖和构建记录见 licenses。
-项目与源代码  https://github.com/geturin/BB_GOHST_BOT_REVIEW/tree/v0.2.1
-使用手册      https://github.com/geturin/BB_GOHST_BOT_REVIEW/blob/v0.2.1/AutoReview/README.md
-发布与校验    https://github.com/geturin/BB_GOHST_BOT_REVIEW/releases/tag/v0.2.1
-对应源码      https://github.com/geturin/BB_GOHST_BOT_REVIEW/tree/downloads/v0.2.1/sources
+项目与源代码  https://github.com/geturin/BB_GOHST_BOT_REVIEW/tree/v0.2.2
+使用手册      https://github.com/geturin/BB_GOHST_BOT_REVIEW/blob/v0.2.2/AutoReview/README.md
+发布与校验    https://github.com/geturin/BB_GOHST_BOT_REVIEW/releases/tag/v0.2.2
+对应源码      https://github.com/geturin/BB_GOHST_BOT_REVIEW/tree/downloads/v0.2.2/sources

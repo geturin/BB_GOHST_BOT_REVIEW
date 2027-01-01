@@ -34,7 +34,7 @@ DEVICES = {"cpu": 1, "cuda124": 2, "cuda128": 3}
 SIZES = {"cpu": "260 MB", "cuda124": "2.7 GB", "cuda128": "3.6 GB"}
 EVENTS = {"boot": "游戏已读到训练请求，正在等待主菜单", "prepare": "主菜单已就绪，正在核查训练录像",
           "install": "正在安装 IM 的独立训练工具", "record": "正在用游戏复现录像",
-          "train": "正在训练完整网络", "done": "游戏已载入新模型，正在核对记录"}
+          "train": "正在用全部录像训练主网络", "done": "游戏已载入新模型，正在核对记录"}
 ERRORS = {"wrong_opponent": "录制发现其他对手角色，已停止训练",
           "too_few": "游戏复现后有效录像低于本次训练下限，未启动网络训练", "existing_tools": "训练工具目录已存在，拒绝清空", "need_tools": "未找到完整的 IM 训练工具",
           "busy": "已有任务正在执行", "request_error": "训练清单或缓存不符合要求",
@@ -436,8 +436,20 @@ def build(game, data, *, run=False, install_cpu=False, install_gpu=False, device
         with (folder/"review-opponent.txt").open("x",encoding="ascii") as marker:
             marker.write(str(opponent))
         print(f"已验证 v6 模型和 {event[-1]} 帧训练记录。SHA-256 {digest}", flush=True)
+        # Keep the same training lock and device through all IM phases. The
+        # workbench must not select a partially trained bot as a finished job.
+        _complete(exe, folder, key, data, device, gpu_index, timeout)
         print("GHOST_READY", folder.name, flush=True)
         return folder.name
+
+
+def _complete(exe, folder, key, data, device, gpu_index, timeout):
+    try:
+        import route_training
+        route_training.finish_locked(exe, folder, key, data.char, device, gpu_index, timeout,
+                                     exclude=data.exclude)
+    except Exception as exc:
+        raise ValueError(f"主模型 {folder.name} 已保留。后续步骤未全部完成。{exc}") from exc
 
 
 def clean_title(name):

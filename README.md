@@ -1,6 +1,6 @@
 # RE:FRAME · BBCF 录像复盘
 
-**[下载 Windows 完整包 · v0.2.1 预发布](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.2.1/ReFrame-v0.2.1-Windows-x64.zip)**　[v0.1.1 / v0.2.0 升级补丁](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.2.1/ReFrame-v0.2.1-Patch.zip) · [版本说明和校验值](https://github.com/geturin/BB_GOHST_BOT_REVIEW/releases/tag/v0.2.1) · [工作台手册](AutoReview/README.md) · [剪辑 Agent 指南](docs/VIDEO_AGENT.md)
+**[下载 Windows 完整包 · v0.2.2 预发布](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.2.2/ReFrame-v0.2.2-Windows-x64.zip)**　[v0.1.1 / v0.2.0 / v0.2.1 升级补丁](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.2.2/ReFrame-v0.2.2-Patch.zip) · [版本说明和校验值](https://github.com/geturin/BB_GOHST_BOT_REVIEW/releases/tag/v0.2.2) · [工作台手册](AutoReview/README.md) · [剪辑 Agent 指南](docs/VIDEO_AGENT.md)
 
 > **第一次使用**　下载上面的 Windows ZIP，全部解压到游戏目录外，双击 **启动复盘.cmd**。完整包已含复盘版 `dinput8.dll`、Python、NumPy、FFmpeg 和 ffprobe。无需预装 BB IM 或自行编译。GitHub 的绿色 Code 按钮和 Source code 链接供开发者下载源码。
 
@@ -14,13 +14,13 @@ RE:FRAME 用《苍翼默示录 神观之梦》的 Steam 版录像做对比实验
 
 | 目标 | 从这里开始 |
 | --- | --- |
-| 普通玩家 | [下载完整包](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.2.1/ReFrame-v0.2.1-Windows-x64.zip)，参照下方的 Windows 安装步骤。 |
-| 先看界面 | 下载 [单文件工作台预览](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.2.1/ReFrame-Preview-v0.2.1.html) 到电脑，用浏览器打开，点页脚“示例报告”。也可直接打开源码中的 `AutoReview/demo.html`。 |
+| 普通玩家 | [下载完整包](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.2.2/ReFrame-v0.2.2-Windows-x64.zip)，参照下方的 Windows 安装步骤。 |
+| 先看界面 | 下载 [单文件工作台预览](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.2.2/ReFrame-Preview-v0.2.2.html) 到电脑，用浏览器打开，点页脚“示例报告”。也可直接打开源码中的 `AutoReview/demo.html`。 |
 | 已有复盘，想剪视频 | 看[本地剪辑指南](docs/VIDEO_AGENT.md)。脚本通过 HTML 模板生成 1080p 截图，并可把已导出的对比片插入无声粗剪。这个流程无需游戏或 DLL。 |
 | 想看示例视频 | [48 秒界面演示](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.1.0/ReFrame-UI-Demo-v0.1.0.mp4) 使用 v0.1.0 界面和合成数据。 |
-| 要看代码或自己编译 | [项目源代码](https://github.com/geturin/BB_GOHST_BOT_REVIEW/archive/refs/tags/v0.2.1.zip) · [游戏端构建说明](native/README.md) · [打包说明](packaging/README.md) |
+| 要看代码或自己编译 | [项目源代码](https://github.com/geturin/BB_GOHST_BOT_REVIEW/archive/refs/tags/v0.2.2.zip) · [游戏端构建说明](native/README.md) · [打包说明](packaging/README.md) |
 
-本项目是基于 [BBCF Improvement Mod v9.0.1](https://github.com/HaiKamDesu/BBCF-Improvement-Mod/tree/87439d1f3c7418bec0d3144990fe8acded3347e1) 的独立社区项目。复盘版 DLL 改用微软以 MIT 许可发布的 Detours 4.0.1 源码。工作台软件按 [GPL v3](LICENSE) 发布，附[各组件声明](THIRD_PARTY.md)与[对应源码](https://github.com/geturin/BB_GOHST_BOT_REVIEW/tree/downloads/v0.2.1/sources)。完整包不附游戏、真实录像、预训练权重或训练数据库。
+本项目是基于 [BBCF Improvement Mod v9.0.1](https://github.com/HaiKamDesu/BBCF-Improvement-Mod/tree/87439d1f3c7418bec0d3144990fe8acded3347e1) 的独立社区项目。复盘版 DLL 改用微软以 MIT 许可发布的 Detours 4.0.1 源码。工作台软件按 [GPL v3](LICENSE) 发布，附[各组件声明](THIRD_PARTY.md)与[对应源码](https://github.com/geturin/BB_GOHST_BOT_REVIEW/tree/downloads/v0.2.2/sources)。完整包不附游戏、真实录像、预训练权重或训练数据库。
 
 ## Windows 安装
 
@@ -31,7 +31,11 @@ RE:FRAME 用《苍翼默示录 神观之梦》的 Steam 版录像做对比实验
 3. 选录像和模型后开始分析。首次训练新模型时，需要联网下载独立的 CPU 或 CUDA 训练环境。按选项约为 260 MB、2.7 GB 或 3.6 GB。已有匹配模型可跳过训练。查询录像库需要联网。
 4. 游戏引擎在本机结算。录制时保持游戏可见，勿手动切换回合或快进。报告在 `AutoReview\reviews`，下载在 `AutoReview\downloads`。查看[视频与空间要求](AutoReview/VIDEO.md)。请只在离线复盘中使用。
 
-**v0.1.1 和 v0.2.0 用户**　退出工作台，把补丁里 `ReFrame-v0.2.1-Patch` 文件夹的内容合并到原工作台根目录，覆盖同名文件。启动后页脚显示 RE:FRAME 0.2.1。无需替换游戏 DLL 或重新训练。其他版本请另解压完整包。
+**v0.1.1、v0.2.0 和 v0.2.1 用户**　退出工作台，把补丁里 `ReFrame-v0.2.2-Patch` 文件夹的内容合并到原工作台根目录，覆盖同名文件。启动后页脚显示 RE:FRAME 0.2.2。无需替换游戏 DLL，已有模型仍可用。更新不会自动训练旧模型。早期 v1.x 请单独解压完整包。
+
+## 训练 Ghost
+
+点击原来的 **开始训练** 即可。工作台会自动运行 BB IM 的留出训练、路线评分、衔接实测与评测。路线评分需要至少 100 场已采集录像，衔接实测按招式对筛选，少于 100 场也会检查。游戏会分阶段在后台加速运行，无需操作或录制画面。详见[训练过程及旧模型补训](AutoReview/README.md#连段训练)。
 
 ## 查看模型的连段
 

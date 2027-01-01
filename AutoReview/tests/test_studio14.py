@@ -71,7 +71,7 @@ class Studio14(unittest.TestCase):
         self.assertIn('1 秒', p.inner_text('#vnote'))
         self.assertIn('恢复原录像输入', p.inner_text('#vnote'))
         self.assertIn('评分不变', p.inner_text('#vnote'))
-        self.assertIn('RE:FRAME 0.2.1', p.inner_text('footer'))
+        self.assertIn('RE:FRAME 0.2.2', p.inner_text('footer'))
         self.assertIn('报告所在盘', p.inner_text('#hint'))
         self.layout()
         for key in ['unique', 'all', 'smart']:

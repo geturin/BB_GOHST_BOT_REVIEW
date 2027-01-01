@@ -1,16 +1,16 @@
 # 第三方组件、许可与数据边界
 
-适用于 RE:FRAME v0.2.1。此版本发布 Windows 便携包、源码、构建脚本与离线预览。项目由社区独立开发，未获游戏发行商、Steam、BB IM 作者或录像库背书。使用游戏端功能需要自己安装 Steam 版 BBCF。本包不含游戏、存档、玩家录像、模型或训练集。
+适用于 RE:FRAME v0.2.2。此版本发布 Windows 便携包、源码、构建脚本与离线预览。项目由社区独立开发，未获游戏发行商、Steam、BB IM 作者或录像库背书。使用游戏端功能需要自己安装 Steam 版 BBCF。本包不含游戏、存档、玩家录像、模型或训练集。
 
 ## 获取对应源码
 
-- [RE:FRAME v0.2.1 源码](https://github.com/geturin/BB_GOHST_BOT_REVIEW/archive/refs/tags/v0.2.1.zip)含工作台、安装器、游戏端补丁、Detours 适配层、[本地编译脚本](https://github.com/geturin/BB_GOHST_BOT_REVIEW/blob/v0.2.1/native/README.md)和[打包说明](https://github.com/geturin/BB_GOHST_BOT_REVIEW/blob/v0.2.1/packaging/README.md)。
-- [同版源文件目录](https://github.com/geturin/BB_GOHST_BOT_REVIEW/tree/downloads/v0.2.1/sources)提供上游源码基线、Detours、视频工具及相关组件的源码归档。下载这些文件无需购买、注册或安装游戏。组件来源和 Windows 软件开发工具要求见下文。代码与二进制同版提供。
-- [游戏端第三方声明与许可证](https://github.com/geturin/BB_GOHST_BOT_REVIEW/blob/v0.2.1/packaging/notices/NATIVE-NOTICES.md)也在 Windows 包的 `licenses/native/` 下。版本、补丁与 DLL 摘要见 `licenses/native-build.json`。
+- [RE:FRAME v0.2.2 源码](https://github.com/geturin/BB_GOHST_BOT_REVIEW/archive/refs/tags/v0.2.2.zip)含工作台、安装器、游戏端补丁、Detours 适配层、[本地编译脚本](https://github.com/geturin/BB_GOHST_BOT_REVIEW/blob/v0.2.2/native/README.md)和[打包说明](https://github.com/geturin/BB_GOHST_BOT_REVIEW/blob/v0.2.2/packaging/README.md)。
+- [同版源文件目录](https://github.com/geturin/BB_GOHST_BOT_REVIEW/tree/downloads/v0.2.2/sources)提供上游源码基线、Detours、视频工具及相关组件的源码归档。下载这些文件无需购买、注册或安装游戏。组件来源和 Windows 软件开发工具要求见下文。代码与二进制同版提供。
+- [游戏端第三方声明与许可证](https://github.com/geturin/BB_GOHST_BOT_REVIEW/blob/v0.2.2/packaging/notices/NATIVE-NOTICES.md)也在 Windows 包的 `licenses/native/` 下。版本、补丁与 DLL 摘要见 `licenses/native-build.json`。
 
 ## 源码与补丁
 
-- [BBCF Improvement Mod](https://github.com/HaiKamDesu/BBCF-Improvement-Mod/tree/87439d1f3c7418bec0d3144990fe8acded3347e1) 的固定基线为 `v9.0.1`，提交 `87439d1f3c7418bec0d3144990fe8acded3347e1`。上游附有 [GNU GPL 第 3 版](https://github.com/HaiKamDesu/BBCF-Improvement-Mod/blob/87439d1f3c7418bec0d3144990fe8acded3347e1/LICENSE)。补丁改动了录像评估、回放控制、工作台启动及训练等逻辑。项目自身许可见仓库根目录的 [LICENSE](https://github.com/geturin/BB_GOHST_BOT_REVIEW/blob/v0.2.1/LICENSE)。请保留上游版权、修改说明与许可证。
+- [BBCF Improvement Mod](https://github.com/HaiKamDesu/BBCF-Improvement-Mod/tree/87439d1f3c7418bec0d3144990fe8acded3347e1) 的固定基线为 `v9.0.1`，提交 `87439d1f3c7418bec0d3144990fe8acded3347e1`。上游附有 [GNU GPL 第 3 版](https://github.com/HaiKamDesu/BBCF-Improvement-Mod/blob/87439d1f3c7418bec0d3144990fe8acded3347e1/LICENSE)。补丁改动了录像评估、回放控制、工作台启动及训练等逻辑。项目自身许可见仓库根目录的 [LICENSE](https://github.com/geturin/BB_GOHST_BOT_REVIEW/blob/v0.2.2/LICENSE)。请保留上游版权、修改说明与许可证。
 - [上游发布脚本](https://github.com/HaiKamDesu/BBCF-Improvement-Mod/blob/v9.0.1/tools/package_release.ps1#L60-L66)将 DLL、更新器与说明放进 ZIP。其 [Detours 头文件](https://github.com/HaiKamDesu/BBCF-Improvement-Mod/blob/v9.0.1/depends/detour/detours.h#L6-L15) 标明 1.5 Build 46。未在该目录或发行说明中查到这份旧静态库单独的再分发许可。不能据此判断作者另有或没有授权。
 - 本版排除旧 `depends/detour` 目录和 `detours.lib`，编译微软 [Detours 4.0.1](https://github.com/microsoft/Detours/tree/e4bfd6b03e50de46b47abfbd1e46b384f0c5f833) 源码，使用[对应 MIT 许可](https://github.com/microsoft/Detours/blob/e4bfd6b03e50de46b47abfbd1e46b384f0c5f833/LICENSE.md)。保留原界面标识和字体的用途与说明。没有嵌入游戏音乐。复盘组件与上游普通安装版用途和文件内容不同。
 - 游戏由相应权利人所有。请通过 [Steam 上的 BlazBlue Centralfiction](https://store.steampowered.com/app/586140/) 获取自己的副本。勿把 `BBCF.exe`、`steam_api.dll`、`data/`、存档或独立游戏目录打进项目包。
@@ -23,7 +23,7 @@ Windows x64 包带有以下独立运行组件。仅调整了嵌入式 Python 的
 | --- | --- | --- |
 | CPython 3.12.10 | 本地工作台。可从 [Python 官网](https://www.python.org/downloads/windows/) 获取常规安装版，或查阅 [3.12.10 发布页](https://www.python.org/downloads/release/python-31210/) | [CPython 源码及许可](https://github.com/python/cpython/blob/v3.12.10/LICENSE)。Windows 包中的 `LICENSE.txt` 另含 Microsoft 可再发行组件的附加条件。 |
 | NumPy 1.26.4 | 读取与处理录像数据。[PyPI 官方发行页](https://pypi.org/project/numpy/1.26.4/#files)列出各版本文件 | [NumPy 许可](https://github.com/numpy/numpy/blob/v1.26.4/LICENSE.txt)为 BSD-3-Clause。Windows wheel 的 `numpy-1.26.4.dist-info/LICENSE.txt` 还列出 OpenBLAS、LAPACK、GCC 运行库与 libquadmath 等组件。 |
-| FFmpeg、ffprobe 9.1 | 对比视频合成与校验。使用 [FFmpeg](https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz)、x264、FreeType、HarfBuzz 与 zlib 源码交叉编译。 | 两个独立程序以 GPLv2 或后续版本提供。见包内 `licenses/media/`、[对应源码与构建脚本](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.2.1/sources/Media-Source-v0.2.1.zip)。 |
+| FFmpeg、ffprobe 9.1 | 对比视频合成与校验。使用 [FFmpeg](https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz)、x264、FreeType、HarfBuzz 与 zlib 源码交叉编译。 | 两个独立程序以 GPLv2 或后续版本提供。见包内 `licenses/media/`、[对应源码与构建脚本](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.2.2/sources/Media-Source-v0.2.2.zip)。 |
 
 Windows 包中 CPython 完整许可在 `AutoReview/runtime/python/LICENSE.txt`，NumPy wheel 及其附带库的声明在 `AutoReview/runtime/python/Lib/site-packages/numpy-1.26.4.dist-info/LICENSE.txt`。OpenBLAS 为独立的可替换动态库。其文件名及编译器版本标识对应 [OpenBLAS c2f4bdbb](https://github.com/OpenMathLib/OpenBLAS/tree/c2f4bdbbb43a1d20a7342f40122e18e573ce436a) 和 [GCC 10.3.0](https://gcc.gnu.org/pub/gcc/releases/gcc-10.3.0/gcc-10.3.0.tar.xz)。源码目录另提供这些版本的 OpenBLAS 及包括 libquadmath、libgfortran 和 libgcc 的运行库源文件。GCC 运行库例外、libquadmath 的 LGPL 条款均按原项目说明保留。可根据各组件许可证修改、重建和替换相应组件。
 

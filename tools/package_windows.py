@@ -10,14 +10,14 @@ import zipfile
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.2.1'
+VERSION = '0.2.2'
 FOLDER = f'ReFrame-v{VERSION}'
 PYTHON = '4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3'
 NUMPY = '08beddf13648eb95f8d867350f6a018a4be2e5ad54c8d8caed89ebca558b2818'
 IM = '87439d1f3c7418bec0d3144990fe8acded3347e1'
 DETOURS = 'e4bfd6b03e50de46b47abfbd1e46b384f0c5f833'
 WORKBENCH = """
-combo_library.py
+combo_library.py route_training.py
 adaptive.py characters.py coexist.py coexist_models.py compare_video.py
 defense.py defense_moves.py ghost_setup.py hardware.py install_im.py online_db.py
 raw_inputs.py reader.py render.py replay_library.py replay_meta.py run_review.py
@@ -122,12 +122,15 @@ def archive(files, output, patch_from=None):
         bases = {
             'ReFrame-v0.1.1': 'a01e28cf9bebc94d1cedca5d62b4f2a2ca18be14d050d5ad02d6a31232993f98',
             'ReFrame-v0.2.0': '48998cedaf36901565f7442924f9ea2677a60f350c38940aeb341bdc43a4a826',
+            'ReFrame-v0.2.1': 'ca956f7de1c664b3c04686abfb3c159e805ba336f91b0e8b8c7cfb8bbd7204c9',
         }
-        delta = {}
+        # Always ship the complete workbench module set, even if one of the
+        # supported installations has a missing or partially updated script.
+        delta = {'AutoReview/' + name: contents['AutoReview/' + name] for name in WORKBENCH}
         for previous in patch_from:
             digest = sha(previous.read_bytes())
             prefix = next((k for k, v in bases.items() if v == digest), None)
-            check(prefix is not None, 'Expected original v0.1.1 and v0.2.0 player ZIPs')
+            check(prefix is not None, 'Expected original v0.1.1, v0.2.0 and v0.2.1 player ZIPs')
             del bases[prefix]
             with zipfile.ZipFile(previous) as prev:
                 base = {x.filename.removeprefix(prefix+'/'):prev.read(x) for x in prev.infolist()}
@@ -162,7 +165,7 @@ if __name__ == '__main__':
     parser.add_argument('--python-zip', type=Path, required=True)
     parser.add_argument('--numpy-wheel', type=Path, required=True)
     parser.add_argument('--output', type=Path)
-    parser.add_argument('--patch-from', type=Path, nargs=2, help='Make an upgrade from the official v0.1.1 and v0.2.0 ZIPs')
+    parser.add_argument('--patch-from', type=Path, nargs=3, help='Make an upgrade from the official v0.1.1, v0.2.0 and v0.2.1 ZIPs')
     args = parser.parse_args()
     name = f'{FOLDER}-Patch.zip' if args.patch_from else f'{FOLDER}-Windows-x64.zip'
     archive(components(args.native, args.media, args.python_zip, args.numpy_wheel),
