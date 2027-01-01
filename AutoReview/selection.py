@@ -87,12 +87,12 @@ def scope_for(report):
 
 
 def _older(out,report):
-    if not FOLDER.fullmatch(out.name):return
+    if report.get('probe') or not FOLDER.fullmatch(out.name):return
     for old in sorted(out.parent.glob('review-*'),reverse=True):
         if old.name>=out.name or not FOLDER.fullmatch(old.name):continue
         try:
             prior=json.loads(files._read(old/'report.json',64<<20))
-            if prior.get('demo') is not False or not prior.get('points'):continue
+            if prior.get('probe') or prior.get('demo') is not False or not prior.get('points'):continue
             if not all(prior.get(k)==report.get(k) for k in ('replay_id','side')):continue
             if prior.get('model_sha256') and report.get('model_sha256'):
                 if prior['model_sha256']!=report['model_sha256']:continue

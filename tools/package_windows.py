@@ -10,13 +10,14 @@ import zipfile
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.1.1'
+VERSION = '0.2.0'
 FOLDER = f'ReFrame-v{VERSION}'
 PYTHON = '4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3'
 NUMPY = '08beddf13648eb95f8d867350f6a018a4be2e5ad54c8d8caed89ebca558b2818'
 IM = '87439d1f3c7418bec0d3144990fe8acded3347e1'
 DETOURS = 'e4bfd6b03e50de46b47abfbd1e46b384f0c5f833'
 WORKBENCH = """
+combo_studio.py combo_probe.py combo_library.py route_training.py
 adaptive.py characters.py coexist.py coexist_models.py compare_video.py
 defense.py defense_moves.py ghost_setup.py hardware.py install_im.py online_db.py
 raw_inputs.py reader.py render.py replay_library.py replay_meta.py run_review.py
@@ -113,13 +114,25 @@ def components(native, media, pyzip, numpy):
     return files
 
 
-def archive(files, output):
+def archive(files, output, patch_from=None):
     manifest = ''.join(sha(data) + '  ' + name + '\n' for name, data in sorted(files.items()))
     contents = {**files, 'SHA256SUMS.txt': manifest.encode('utf-8')}
+    folder = FOLDER
+    if patch_from:
+        check(sha(patch_from.read_bytes()) == 'a01e28cf9bebc94d1cedca5d62b4f2a2ca18be14d050d5ad02d6a31232993f98',
+              'Expected the original v0.1.1 player zip')
+        folder = 'ReFrame-v0.1.1'
+        with zipfile.ZipFile(patch_from) as prev:
+            base = {x.filename.removeprefix(folder+'/'):prev.read(x) for x in prev.infolist()}
+        check(base.keys() <= contents.keys(), 'Upgrade would require deleting old files')
+        delta = {k:v for k,v in contents.items() if v != base.get(k)}
+        check(not any(k.endswith(('.dll','.exe')) for k in delta), 'Expected a workbench-only patch')
+        check({**base, **delta} == contents, 'Delta would not restore the full package')
+        contents = delta
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, 'x', zipfile.ZIP_DEFLATED) as dst:
         for name, data in sorted(contents.items()):
-            item = zipfile.ZipInfo(FOLDER + '/' + name, (2026, 12, 31, 0, 0, 0))
+            item = zipfile.ZipInfo(folder + '/' + name, (2027, 1, 1, 0, 0, 0))
             item.create_system = 3
             item.external_attr = (0o100644 << 16) | 0x20
             if not item.filename.isascii():
@@ -130,7 +143,7 @@ def archive(files, output):
     with zipfile.ZipFile(output) as src:
         check(len(src.infolist()) == len(contents), 'File count mismatch')
         for name, data in contents.items():
-            check(src.read(FOLDER + '/' + name) == data, 'Archive error: ' + name)
+            check(src.read(folder + '/' + name) == data, 'Archive error: ' + name)
     print(f'{sha(output.read_bytes())}  {output.name}  ({len(contents)} files)')
 
 
@@ -140,6 +153,9 @@ if __name__ == '__main__':
     parser.add_argument('--media', type=Path, required=True, help='Media build containing bin/ and licenses/')
     parser.add_argument('--python-zip', type=Path, required=True)
     parser.add_argument('--numpy-wheel', type=Path, required=True)
-    parser.add_argument('--output', type=Path, default=ROOT/'dist'/f'{FOLDER}-Windows-x64.zip')
+    parser.add_argument('--output', type=Path)
+    parser.add_argument('--patch-from', type=Path, help='Make a v0.1.1 upgrade from an official full zip')
     args = parser.parse_args()
-    archive(components(args.native, args.media, args.python_zip, args.numpy_wheel), args.output)
+    name = f'ReFrame-v0.1.1-to-v{VERSION}-Patch.zip' if args.patch_from else f'{FOLDER}-Windows-x64.zip'
+    archive(components(args.native, args.media, args.python_zip, args.numpy_wheel),
+            args.output or ROOT/'dist'/name, args.patch_from)

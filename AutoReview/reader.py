@@ -27,6 +27,10 @@ ext_dt = np.dtype([
     ("timer", "<i2"), ("sc", "u1"), ("oc", "u1"),
     ("sh", _helper, (2,)), ("oh", _helper, (3,)),
 ])
+# BotData::FrameComboPacked describes the combo *received* by each side.
+_combo = np.dtype([("time", "<i2"), ("proration", "<i2"), ("hits", "u1")])
+combo_dt = np.dtype([("s", _combo), ("o", _combo)])
+victim_dt = np.dtype([("s", "<i2", (20,)), ("o", "<i2", (20,))])
 
 _HEADER = struct.Struct("<IHBBII4x31sB")
 _MAGIC = 0x53494142
@@ -99,7 +103,7 @@ def _array(data, count, offset, dtype):
     return np.frombuffer(rows.tobytes(), dtype=dtype)
 
 
-def _decode(stream, number, size, count):
+def _decode(stream, number, size, count, *, with_combo=False):
     packed = stream.read(size)
     if len(packed) != size:
         raise ValueError(f"segment {number}: short body")
@@ -114,15 +118,22 @@ def _decode(stream, number, size, count):
     if (len(data) != expected or not decoder.eof or decoder.unused_data
             or decoder.unconsumed_tail):
         raise ValueError(f"segment {number}: invalid v8 body length or end of stream")
-    return (_array(data, count, 0, frame_dt),
-            _array(data, count, count * frame_dt.itemsize, ext_dt))
+    basic = (_array(data, count, 0, frame_dt),
+             _array(data, count, count * frame_dt.itemsize, ext_dt))
+    if not with_combo:
+        return basic
+    start = count * (frame_dt.itemsize + ext_dt.itemsize + 84 + 96)
+    return (*basic, _array(data, count, start, combo_dt),
+            _array(data, count, start + count * combo_dt.itemsize, victim_dt))
 
 
-def segments(bot, *, with_side=False):
+def segments(bot, *, with_side=False, with_combo=False, only=None):
     """Yield (filename, opponent character ID, frames, extras), one native v8 segment at a time.
 
     The read-only arrays are independent across iterations. A replay may span
     multiple rounds or gaps. Keep those boundaries when making training windows.
+    with_combo appends combo and victim arrays before the optional side.
+    only selects a single identifier in the checked index, never a path.
     """
     folder = Path(bot)
     try:
@@ -133,8 +144,10 @@ def segments(bot, *, with_side=False):
             except FileNotFoundError:
                 manifest = None
             for number, offset, size, count, name, opp in _index(stream, manifest):
+                if only is not None and name != only:
+                    continue
                 stream.seek(offset)
-                data = _decode(stream, number, size, count)
+                data = _decode(stream, number, size, count, with_combo=with_combo)
                 if with_side:
                     stream.seek(offset - _HEADER.size)
                     head = _HEADER.unpack(stream.read(_HEADER.size))

@@ -1,12 +1,12 @@
 # 打包 Windows 发行版
 
-玩家可直接[下载 Windows 完整包](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.1.1/ReFrame-v0.1.1-Windows-x64.zip)。本页给维护者使用。
+玩家可直接[下载 Windows 完整包](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.2.0/ReFrame-v0.2.0-Windows-x64.zip)。本页给维护者使用。
 
 ## 构建输入
 
-- 在仓库根目录按 [native/README.md](../native/README.md) 从两个固定上游提交构建游戏端组件。默认读取 `native/out/dinput8.dll` 和 `native/out/resources.json`。如需检查 BB IM 基线，可使用[源文件目录](https://github.com/geturin/BB_GOHST_BOT_REVIEW/tree/downloads/v0.1.1/sources)的 `BBCF-IM-Base-v9.0.1.zip`。它保存了补丁适用的上游项目源码和编译资源，不附 Windows、DirectX 或 Steam SDK、旧 Detours 库、游戏及音乐。构建脚本默认直接读取固定提交，校验补丁、资源和新 Detours 适配层。
+- 在仓库根目录按 [native/README.md](../native/README.md) 从两个固定上游提交构建游戏端组件。默认读取 `native/out/dinput8.dll` 和 `native/out/resources.json`。如需检查 BB IM 基线，可使用[源文件目录](https://github.com/geturin/BB_GOHST_BOT_REVIEW/tree/downloads/v0.2.0/sources)的 `BBCF-IM-Base-v9.0.1.zip`。它保存了补丁适用的上游项目源码和编译资源，不附 Windows、DirectX 或 Steam SDK、旧 Detours 库、游戏及音乐。构建脚本默认直接读取固定提交，校验补丁、资源和新 Detours 适配层。
 - [下载 CPython 3.12.10 嵌入包和 NumPy 1.26.4 官方 wheel](../THIRD_PARTY.md#工作台依赖)，保留原始压缩文件。打包脚本会验证两者的 SHA-256。
-- 从[媒体源码包](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.1.1/sources/Media-Source-v0.1.1.zip)的 `README.txt` 和 `build.sh` 开始，按说明生成 FFmpeg、ffprobe 及其许可证。`--media` 指向含 `bin/ffmpeg.exe`、`bin/ffprobe.exe` 和 `licenses/` 的目录。仅在与该发行版一致的原始文件上生成发行包。
+- 从[媒体源码包](https://github.com/geturin/BB_GOHST_BOT_REVIEW/raw/refs/heads/downloads/v0.2.0/sources/Media-Source-v0.2.0.zip)的 `README.txt` 和 `build.sh` 开始，按说明生成 FFmpeg、ffprobe 及其许可证。`--media` 指向含 `bin/ffmpeg.exe`、`bin/ffprobe.exe` 和 `licenses/` 的目录。仅在与该发行版一致的原始文件上生成发行包。
 - 本目录的 `notices` 是游戏端组件的第三方声明。根目录 `THIRD_PARTY.md` 说明工作台和其他组件的来源。发行版中的 `licenses/native-build.json` 标识编译用的上游、补丁、Detours、适配层和资源摘要。
 
 ## 生成玩家 ZIP
@@ -17,7 +17,9 @@
 py -3 tools\package_windows.py --media inputs\media --python-zip inputs\python-3.12.10-embed-amd64.zip --numpy-wheel inputs\numpy-1.26.4-cp312-cp312-win_amd64.whl
 ```
 
-默认输出 `dist/ReFrame-v0.1.1-Windows-x64.zip`，保留已有文件，可用 `--output` 指定新文件。工具只读取明确列出的工作台文件和本次编译产物，保留嵌入包及 wheel 的许可，创建独立的 Python 搜索路径，复读 ZIP 内容并校验。`启动复盘.cmd` 由 `Start.cmd` 生成。
+默认输出 `dist/ReFrame-v0.2.0-Windows-x64.zip`，保留已有文件，可用 `--output` 指定新文件。工具只读取明确列出的工作台文件和本次编译产物，保留嵌入包及 wheel 的许可，创建独立的 Python 搜索路径，复读 ZIP 内容并校验。`启动复盘.cmd` 由 `Start.cmd` 生成。
+
+如需生成增量升级包，在同一构建命令末尾追加 `--patch-from inputs/ReFrame-v0.1.1-Windows-x64.zip`。脚本核对旧包 SHA-256，只写入更新后的工作台文件、文档和完整清单，并验证合并后与新版完整包文件逐一相同。默认输出 `dist/ReFrame-v0.1.1-to-v0.2.0-Patch.zip`。
 
 ## 验证
 

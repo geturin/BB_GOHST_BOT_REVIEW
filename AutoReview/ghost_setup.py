@@ -450,6 +450,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("game", type=Path)
     parser.add_argument("--run", action="store_true", help="运行专用游戏进程并训练")
+    parser.add_argument("--routes", action="store_true", help="基础训练后执行原版路线、衔接与留出评测")
     parser.add_argument("--device", choices=("auto", *DEVICES), default="auto",
                         help="auto 复用原生环境。RTX 50 系请选 cuda128，GPU 模式不回退到 CPU")
     parser.add_argument("--gpu-index", type=int, help="CUDA 可见设备编号，默认使用首张可见卡")
@@ -477,8 +478,15 @@ def main(argv=None):
     if args.opponent != -1:
         from characters import CHARACTERS
         data=replace(data,title=data.title+' vs '+CHARACTERS[args.opponent])
-    build(args.game, data, run=args.run, install_cpu=args.install_cpu, install_gpu=args.install_gpu,
+    key = build(args.game, data, run=args.run, install_cpu=args.install_cpu, install_gpu=args.install_gpu,
           device=args.device, gpu_index=args.gpu_index, timeout=args.timeout, minimum=args.minimum)
+    if key and args.routes:
+        import route_training
+        try:
+            route_training.train(args.game, key, device=args.device, gpu_index=args.gpu_index, timeout=args.timeout)
+        except Exception as exc:
+            sys.exit(f"基础模型 {key} 已保留，专项训练未完成。可从连段库单独重试。{exc}")
+        print("GHOST_READY", key, flush=True)
 
 
 if __name__ == "__main__":

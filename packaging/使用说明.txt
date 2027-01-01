@@ -1,4 +1,4 @@
-RE:FRAME v0.1.1  |  BBCF 录像复盘工作台  |  Windows x64 预发布
+RE:FRAME v0.2.0  |  BBCF 录像复盘工作台  |  Windows x64 预发布
 
 先把整个 ZIP 解压到游戏目录外的普通本地文件夹，再双击“启动复盘.cmd”。
 例如 D:\ReFrame\。请保持启动窗口打开。不要从压缩包内运行。
@@ -32,7 +32,17 @@ RE:FRAME v0.1.1  |  BBCF 录像复盘工作台  |  Windows x64 预发布
   报告在 AutoReview\reviews，下载在 AutoReview\downloads。请预留截图、训练工具和 MP4 存储空间。
   对手沿用原录像输入。抗压试招与 Ghost 决策分开显示。结果只供离线复盘和练习参考。
 
+连段库与旧模型补训
+
+  已有模型可直接点“连段库 → 读取连段库”。浏览无需启动游戏。选 AZ 取消时留空招式搜索词，
+  即可查看 236C 或派生后的按 D、出招、命中等情况。输入迹象不能证明游戏已受理指令。
+  有原始缓存的单一对局模型可用“测试此样本”检查首击后的表现，报告中可回看代表视频。
+  新模型训练后默认执行专项评测，可取消勾选。现有模型点“专项训练与评测 → 开始补训”。
+  满 100 场才会训练路线评分。保留基础模型，专项训练可能耗时数小时，需在本机安装过训练工具。
+
 旧用户
+
+  v0.1.1 补丁用户请退出工作台，将压缩包内 ReFrame-v0.1.1 的内容合并到旧目录。无需替换 DLL。
 
   请单独解压并保留原工作台目录。定位同一游戏目录后，若提示组件版本不同，
   退出游戏并通过工作台更新复盘组件。更新只操作受管 DLL 和清单，保留原有模型。
@@ -40,7 +50,7 @@ RE:FRAME v0.1.1  |  BBCF 录像复盘工作台  |  Windows x64 预发布
   如遇启动失败或杀毒提示，请先核对来源和 SHA-256，不要关闭系统保护。此预发布包未进行代码签名。
 
 本项目由社区独立维护，基于 BBCF Improvement Mod v9.0.1。许可、依赖和构建记录见 licenses。
-项目与源代码  https://github.com/geturin/BB_GOHST_BOT_REVIEW/tree/v0.1.1
-使用手册      https://github.com/geturin/BB_GOHST_BOT_REVIEW/blob/v0.1.1/AutoReview/README.md
-发布与校验    https://github.com/geturin/BB_GOHST_BOT_REVIEW/releases/tag/v0.1.1
-对应源码      https://github.com/geturin/BB_GOHST_BOT_REVIEW/tree/downloads/v0.1.1/sources
+项目与源代码  https://github.com/geturin/BB_GOHST_BOT_REVIEW/tree/v0.2.0
+使用手册      https://github.com/geturin/BB_GOHST_BOT_REVIEW/blob/v0.2.0/AutoReview/README.md
+发布与校验    https://github.com/geturin/BB_GOHST_BOT_REVIEW/releases/tag/v0.2.0
+对应源码      https://github.com/geturin/BB_GOHST_BOT_REVIEW/tree/downloads/v0.2.0/sources

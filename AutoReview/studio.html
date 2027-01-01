@@ -242,17 +242,100 @@ progress{accent-color:var(--red);width:100%;height:9px}
 #setupbox .row{gap:9px}
 #setupbox .row button{font-size:15px;padding:9px 12px}
 @media(max-width:420px){#copyGhost button,#backup{width:100%}.gamePaths{padding:10px 12px}}
+#combobox{padding:24px 0 36px}
+.bookline{display:grid;grid-template-columns:minmax(200px,1.2fr) auto minmax(200px,1fr);align-items:end;gap:14px 18px}
+.bookline>div{min-width:0}
+#readBook,#routeSearch,#probeRun{background:var(--red);border-color:var(--red);color:white}
+#readBook{height:50px}
+#combobox button:enabled:is(#readBook,#routeSearch,#probeRun):hover{background:#942112}
+#combobox button:disabled{color:var(--sub);background:var(--faint);border-color:var(--line)}
+.caseStatus{border-left:3px solid var(--ink);padding:4px 0 4px 17px}
+#combobox details{padding:13px 0;border-bottom:1px solid var(--line)}
+#combobox summary{font-size:15px;font-weight:700;cursor:pointer}
+#combobox summary span{padding-left:10px}
+#routePanel .line{margin-top:12px}
+#routePanel p{flex:1 1 510px}
+#routeDevice{width:auto}
+#azStats{background:#eeeae1;border-left:4px solid var(--red);padding:15px 18px;margin-top:19px}
+#azLine{display:grid;grid-template-columns:repeat(6,1fr);gap:15px;margin:12px 0 7px}
+#azLine b{display:block;font:800 24px/1.2 var(--num)}
+#azLine div{border-right:1px solid var(--line)}
+#azLine div:last-child{border:none}
+#comboFilters{grid-template-columns:2fr 1.1fr 1.25fr 1.1fr auto;padding:21px 0}
+.routeGrid{display:grid;grid-template-columns:1.05fr 1fr;gap:3%;padding:24px 0}
+.routeGrid>section{min-width:0}
+.routeGrid .pager{margin:17px 0}
+#routeDetail{border-left:1px solid var(--line);padding-left:6%}
+.routeBar,.routeRow{display:grid;grid-template-columns:minmax(0,1fr) 45px 54px 62px;align-items:center;gap:8px;text-align:right}
+.routeBar{padding:11px 12px;color:var(--sub);font-size:13px;border-bottom:1px solid var(--ink)}
+.routeRow{width:100%;font:700 15px/1.5 var(--mono);padding:14px 12px;border:none;border-bottom:1px solid var(--line);border-radius:0}
+.routeRow span:first-child,.routeBar span:first-child{text-align:left}
+.routeRow:enabled:hover{color:var(--ink);background:var(--faint)}
+.routeRow[aria-pressed=true]{background:var(--light);box-shadow:inset 4px 0 var(--red);color:var(--red)}
+.routeRow span:last-child{font-size:14px}
+#routeLabel{font:800 23px/1.4 var(--mono);overflow-wrap:anywhere;margin:7px 0 12px}
+.samplePick{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px}
+.samplePick button,.samplePick select{padding:9px;font-size:15px}
+#sampleFile{margin-top:7px;font:13px/1.6 var(--mono)}
+#caseFacts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0}
+#caseFacts b{display:block;font:800 19px/1.4 var(--num)}
+#caseAz{margin:12px 0}
+#sampleGauges{margin-bottom:10px;font-size:13px}
+.tableScroll{max-height:260px;overflow:auto}
+#combobox table{border-collapse:collapse;width:100%;font:14px/1.5 var(--mono);text-align:right}
+#combobox th{position:sticky;top:0;background:var(--faint);font:600 13px/1.5 Arial,sans-serif}
+#combobox td,#combobox th{overflow-wrap:anywhere;padding:6px 8px}
+#combobox td:first-child,#combobox th:first-child{text-align:left}
+#combobox td{border-bottom:1px solid var(--line)}
+#routeSteps td:first-child{max-width:172px}
+#inputFold[open] summary{margin-bottom:8px}
+#inputFold small{margin-left:4px}
+.probeHead{margin:18px 0 6px}
+.probeButtons{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0 9px}
+.probeButtons .checkrow{margin:0}
+.probeButtons select{width:auto;padding:10px}
+#probeRun{margin-left:auto}
+@media(max-width:1000px){
+ #comboFilters{grid-template-columns:repeat(4,1fr);gap:12px}
+ #comboFilters>div:first-child{grid-column:span 3}
+ #comboFilters>div:nth-child(3){grid-column:span 2}
+ .bookline{grid-template-columns:minmax(0,1fr) auto}
+ .caseStatus{grid-column:1/-1}
+ .routeGrid{grid-template-columns:1fr 1fr}
+ .routeBar,.routeRow{grid-template-columns:minmax(0,1fr) 35px 45px 54px;gap:5px;padding:11px 8px}
+}
+@media(max-width:830px){
+ .routeGrid{display:block}
+ #routeRows{max-height:320px;overflow:auto}
+ #routeDetail{margin-top:21px;border-left:none;border-top:2px solid;padding:21px 0 0}
+ #azLine{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:560px){
+ #combobox{padding-top:17px}
+ .bookline,#comboFilters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .bookline>div:first-child,.bookline button,#comboFilters>div:first-child,#comboFilters button{grid-column:1/-1}
+ #comboFilters>div:nth-child(3){grid-column:auto}
+ #comboFilters select{font-size:14px}
+ #azLine{gap:10px}
+ #azStats{padding:12px}
+ #caseFacts b{font-size:17px}
+ #combobox td,#combobox th{padding:6px 4px}
+ #probeRun{width:100%}
+ .routeRow{font-size:14px}
+ #routePanel summary span{display:block}
+}
+@media(max-width:370px){.tabs button{font-size:12px}.tabs{gap:2px}}
 </style></head>
 <body>
 <main>
 <header>
 <div class="logo"><svg width="42" height="37" viewBox="0 0 44 37" fill="none" aria-hidden="true"><path d="M0 19 22 3l-4 31zM20 19 42 3l-4 31z" fill="#bd291a"/></svg><span>RE:FRAME<small>BBCF REPLAY LAB</small></span></div>
-<nav class="tabs" aria-label="功能"><button data-tab="work">对局复盘</button><button data-tab="db">录像库</button><button data-tab="train">训练 Ghost</button><button data-tab="history">复盘记录</button></nav>
+<nav class="tabs" aria-label="功能"><button data-tab="work">对局复盘</button><button data-tab="db">录像库</button><button data-tab="train">训练 Ghost</button><button data-tab="combo">连段库</button><button data-tab="history">复盘记录</button></nav>
 <button class="settings" data-tab="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 6h9m4 0h7M2 18h4m4 0h12"/><circle cx="13" cy="6" r="2.5"/><circle cx="8" cy="18" r="2.5"/></svg>安装与设置</button>
 </header>
 <div class="mast"><div class="heading"><div class="eyebrow" id="kicker">REPLAY ANALYSIS</div><h1 id="title">对局复盘</h1><p class="heroDesc" id="lead">只替换一侧的输入，看看当时还能怎么打。</p></div><div class="art" aria-hidden="true"></div></div>
 <div class="flag" id="preview" hidden>界面预览 · 按键、模型、安装状态和任务结果均为合成示例。</div>
-<div id="noticeUpdate" class="flag" hidden><span>请退出游戏后更新到 RE:FRAME 0.1.1。沿用当前安装方式，保留 Ghost、录像和报告。来自 1.4 或更早版本的短片可在复盘记录里选点重录。</span><button id="upgrade">更新复盘组件</button></div>
+<div id="noticeUpdate" class="flag" hidden><span>请退出游戏后更新到 RE:FRAME 0.2.0。沿用当前安装方式，保留 Ghost、录像和报告。来自 1.4 或更早版本的短片可在复盘记录里选点重录。</span><button id="upgrade">更新复盘组件</button></div>
 <div id="err" role="alert" class="flag" hidden></div>
 <div id="task" hidden class="notice"><div class="line"><h3 id="taskTitle" role="status"></h3><div class="row"><button id="useNew" class="link" hidden>用这组训练 →</button><button id="logfolder" class="link" hidden>打开 BBCF_IM 日志目录 ↗</button><button id="result" class="link" hidden>打开报告 ↗</button><button class="link" id="dismiss" hidden>收起</button></div></div><progress id="progress" aria-label="正在处理"></progress><p id="last" class="note"></p><details id="log"><summary>查看运行日志</summary><pre id="logs"></pre></details></div>
 <div id="intro" hidden>
@@ -354,8 +437,65 @@ progress{accent-color:var(--red);width:100%;height:9px}
 <p id="trainfloor" class="note subline"></p><div class="step"><b>训练方式</b><p class="note">使用 BB IM 原生训练器。你选中的复盘录像会从训练集排除。自选目录时，选其中一份 .dat，工具按选手和双方角色筛选同目录文件。</p></div>
 <div class="field"><label for="device">训练设备</label><select id="device"></select><p id="hardware" class="subline"></p></div>
 <label class="checkrow" id="consentRow"><input type="checkbox" id="consent"><span id="disclosure">允许首次联网安装所选设备的训练工具。BB IM 会下载独立的 Python 3.11、NumPy 和 PyTorch，约 260 MB。已安装时会复用。</span></label>
+<label class="checkrow"><input id="routesOnTrain" type="checkbox" checked><span><b>训练后执行专项训练与评测</b><br>用留出录像评测并测试常用衔接，满 100 场再训练路线评分。耗时较长，会多次在后台启动游戏。也可稍后在连段库单独补训。</span></label>
 <button id="build" class="cta"><span>开始训练</span><span>→</span></button><p class="note">游戏在后台读取录像。训练结束后，到“对局复盘”选择同对局的 Ghost。</p>
-</section><section><div class="line section-head"><h2>本地模型</h2><button id="reload" class="link">刷新</button></div><div id="models"></div><button data-tab="work" class="link">返回对局复盘 →</button></section></div>
+</section><section><div class="line section-head"><h2>本地模型</h2><button id="reload" class="link">刷新</button></div><div id="models"></div><button class="link" data-tab="combo">查看连段库与补训 ↗</button>　<button data-tab="work" class="link">返回对局复盘 →</button></section></div>
+<section id="combobox" hidden>
+ <div class="bookline">
+  <div><label for="book" class="caption">选手与模型</label><select id="book"></select></div>
+  <button id="readBook">读取连段库 →</button>
+  <div class="caseStatus"><b id="bookState"></b><p class="note" id="bookHint"></p></div>
+ </div>
+ <div id="noBook" class="step" hidden>选择含有本地 Ghost 的游戏目录，或先训练一个模型。<button class="link" data-tab="setup">安装与设置 ↗</button>　<button class="link" data-tab="train">训练 Ghost ↗</button></div>
+ <details id="routePanel">
+  <summary>专项训练与评测 <span class="note">保留现有基础模型</span></summary>
+  <div class="line"><p class="note">复用本机训练器与录像缓存，训练留出模型并测试招式衔接。有效录像满 100 场再训练连段路线评分。会多次后台启动游戏，可能耗时数小时，建议额外预留至少 2 GB。<br>请先退出游戏。旧专项文件会备份，模型和训练录像保留。</p>
+   <div class="row"><select aria-label="专项训练设备" id="routeDevice"></select><button id="retrain">开始补训</button></div></div>
+ </details>
+ <div id="bookBody" hidden>
+  <div id="azStats" hidden>
+   <div class="line"><b>AZ · 236D 取消观察</b><small>选手原始录像 · 全库</small></div>
+   <div id="azLine"></div>
+   <small>以 236C 或 236C → 6C 为一组。输入迹象与实际出招独立计数，后续按命中、冲刺、续击逐项检查。选择“AZ 取消”可查阅具体样本。</small>
+  </div>
+  <form class="filters" id="comboFilters">
+   <div><label class="caption" for="routeFind">路线或招式</label><input id="routeFind" type="search" maxlength="100" placeholder="如 5B、236D、VanishingAttack"></div>
+   <div><label class="caption" for="routeKind">样本类型</label><select id="routeKind"><option value="combo">连段 ≥ 2 击</option><option value="all">全部样本</option><option value="single">仅单击</option><option value="az">AZ 取消</option><option value="miss">未命中尝试</option></select></div>
+   <div><label class="caption" for="routeCondition">起手条件</label><select id="routeCondition"><option value="any">不限条件</option><option value="mid">版中</option><option value="corner">近版边 ≤ 120 px</option><option value="ch">Counter Hit</option><option value="fc">Fatal Counter</option><option value="od">OD 中</option><option value="cached">有录像缓存</option></select></div>
+   <div><label class="caption" for="routeSort">排序</label><select id="routeSort"><option value="count">出现次数</option><option value="damage">平均伤害</option><option value="hits">最高击数</option></select></div>
+   <button type="submit" id="routeSearch">筛选 →</button>
+  </form>
+  <div class="routeGrid">
+   <section>
+    <div class="line"><h2 id="bookCount">选手路线</h2><span class="note" id="caseCount"></span></div>
+    <div class="routeBar"><span>动作顺序</span><span>出现</span><span>均伤</span><span>复现</span></div>
+    <div id="routeRows"></div>
+    <div class="line pager" id="routePager"><button id="prevRoute">← 上一页</button><span id="routePage"></span><button id="nextRoute">下一页 →</button></div>
+    <p class="note">“—”表示尚无有效测试。每个场景只取当前模型最近一次测试，按有效轮次合计。单击样本显示续击次数。点选一条路线查看来源与按键。</p>
+   </section>
+   <section id="routeDetail" hidden>
+    <div class="line"><span class="latin" id="sampleTag"></span><small id="sampleSide"></small></div>
+    <h2 id="routeLabel"></h2>
+    <div class="row samplePick"><button id="prevCase" aria-label="上一组样本">←</button><select id="case" aria-label="原录像样本"></select><button id="nextCase" aria-label="下一组样本">→</button></div>
+    <p class="note" id="sampleFile"></p><div id="caseFacts"></div>
+    <p class="note" id="sampleGauges" hidden></p>
+    <p class="flag" id="caseAz" hidden></p>
+    <small>● 表示命中，其他行显示动作起始。高度与距离单位为 px。</small><div class="tableScroll"><table><thead><tr><th>动作</th><th>帧</th><th>间隔</th><th>高度</th><th>距离</th></tr></thead><tbody id="routeSteps"></tbody></table></div>
+    <details id="edgeFold" hidden><summary>IM 衔接实测 · <small id="edgeCount"></small></summary><div id="edgeRows"></div>
+    <small>单独改变一个条件，按剩余真连伤害达到基准的 80% 统计。显示所测样本的中位数，“到上限”表示测到范围边界仍成立。</small></details>
+    <details id="inputFold"><summary>逐帧按键 <small id="inputSpan"></small></summary><p class="note">F 帧的按键在下一帧生效。红色行表示该帧已命中。测试报告使用屏幕方向。</p><div class="tableScroll"><table><thead><tr><th>录像帧</th><th>选手</th><th>对手</th></tr></thead><tbody id="inputData"></tbody></table></div></details>
+    <div class="probeHead line"><h3 id="probeTitle">Ghost 复现</h3><button class="link" id="probeLink" hidden>打开测试报告 ↗</button></div>
+    <p class="note" id="probeHint"></p>
+    <div class="probeButtons">
+     <select id="probeTrials" aria-label="复现次数"><option value="1">1 次</option><option value="3" selected>3 次</option><option value="5">5 次</option><option value="9">9 次</option></select>
+     <label class="checkrow"><input type="checkbox" id="probeVideo">导出代表视频</label>
+     <button id="probeRun">测试此样本 →</button>
+    </div>
+    <small>使用训练样本，同一起手接管一侧，对手沿用录像输入。结果仅反映这个场景。需要本机游戏，导出时请保持画面可见。</small>
+   </section>
+  </div>
+ </div>
+</section>
 <section id="historybox" class="wide" hidden>
  <div id="historyList">
   <div class="line"><h2>本机报告</h2><button class="link" id="reindex">刷新记录</button></div>
@@ -434,7 +574,7 @@ progress{accent-color:var(--red);width:100%;height:9px}
 <p class="note step">游戏盘按所选片段中最大一段的截图量预留空间。全部 MP4 另占报告所在盘空间，若在同一磁盘，请合计预留。可在复盘记录中选点查看截图空间估算。</p>
 <button id="showlogs" class="link">打开 BBCF_IM 文件夹 ↗</button><br><button id="manual" class="link">手动进入 BB IM ↗</button>
 </section></div>
-<footer class="foot"><div class="row"><small id="installed">正在检查本机安装</small><small>RE:FRAME 0.1.1 · BB IM v9.0.1</small></div><div class="row"><button class="link" id="sample">示例报告 ↗</button><button class="link" id="exit">关闭工作台</button></div></footer>
+<footer class="foot"><div class="row"><small id="installed">正在检查本机安装</small><small>RE:FRAME 0.2.0 · BB IM v9.0.1</small></div><div class="row"><button class="link" id="sample">示例报告 ↗</button><button class="link" id="exit">关闭工作台</button></div></footer>
 </main>
 <script>
 'use strict';
@@ -442,7 +582,7 @@ const $=id=>document.getElementById(id), all=s=>Array.from(document.querySelecto
 const txt=(id,s)=>$(id).textContent=s,show=(id,yes)=>$(id).hidden=!yes;
 const demo='/*MODE*/'==='preview', token=location.hash.slice(1);
 const saved=(k,d)=>{try{return sessionStorage.getItem('bbcf/'+k)??d}catch{return d}},keep=(k,v)=>{if(!demo)try{sessionStorage.setItem('bbcf/'+k,v)}catch{}};
-const sections={db:['录像库','REPLAY DATABASE','按角色查找 BB IM 公开录像，选择选手和对局组合。'],work:['对局复盘','REPLAY ANALYSIS','固定对手的原始输入，寻找当时能改变局面的操作。'],train:['训练 Ghost','GHOST TRAINING','固定选手、使用角色和对手角色，训练这组对局的 Ghost。'],history:['复盘记录','REVIEW ARCHIVE','查看已分析的标记，补录任意点位的对比视频。'],setup:['安装与设置','LOCAL SETUP','检查游戏版本、管理本地复盘组件。']};
+const sections={combo:['连段库','COMBO LIBRARY','按招式查找选手原录像，在同一起手测试 Ghost 能否复现。'],db:['录像库','REPLAY DATABASE','按角色查找 BB IM 公开录像，选择选手和对局组合。'],work:['对局复盘','REPLAY ANALYSIS','固定对手的原始输入，寻找当时能改变局面的操作。'],train:['训练 Ghost','GHOST TRAINING','固定选手、使用角色和对手角色，训练这组对局的 Ghost。'],history:['复盘记录','REVIEW ARCHIVE','查看已分析的标记，补录任意点位的对比视频。'],setup:['安装与设置','LOCAL SETUP','检查游戏版本、管理本地复盘组件。']};
 let tab=demo?'work':saved('tab','work'),side=demo?1:Number(saved('side','1')),quick=!demo&&saved('quick','0')==='1',busy=false,selected='',disposed='',wasRunning=false,lastGame='',data=null;
 if(!sections[tab])tab='work';
 const defenseLevels={off:[0,0],light:[6,6],standard:[16,16],deep:[32,48]};
@@ -642,7 +782,7 @@ function makeHistory(){
  show('resumehelp',data.history.some(h=>h.count));
  data.history.forEach(h=>{
   const a=el('article','','entry'),name=el('div',''),time=el('div',''),tools=el('div','','row');
-  name.append(el('b',h.match),el('small','P'+h.side+'  ·  '+h.bot),el('small',h.time));
+  name.append(el('b',(h.probe?'连段测试 · ':'')+h.match),el('small','P'+h.side+'  ·  '+h.bot),el('small',h.time));
   time.append(el('b','已录 '+h.video+' / 全部 '+h.count+' 处'));
   const plan=scopeNames[h.scope]||scopeNames.unique;
   if(h.count){
@@ -868,6 +1008,158 @@ $('useNew').onclick=()=>readyBatch(data.job.collection);
 $('player').onchange=()=>{keep('source',$('player').value);training()};
 $('upgrade').onclick=()=>{if(confirm('关闭游戏后更新已安装的复盘 DLL 和版本清单。原游戏、模型和录像将保留。继续吗？'))call('upgrade',{confirm:true})};
 
+// Keep the full recording index server-side. A response contains one route page and one expanded sample.
+let comboPage=null,bookTicket='',lastBookJob='',comboQuery={};
+const bookModel=()=>data.books?.find(b=>b.book===$('book').value);
+function chooseBook(){
+ const m=bookModel(),playing=m?.playable&&data.check.installed&&!data.check.outdated;
+ show('noBook',!m);
+ show('routePanel',playing);
+ show('bookBody',!!comboPage&&!!m&&bookTicket===m.book);
+ $('readBook').disabled=!m||data.job.running;
+ $('book').disabled=!m||data.job.running;
+ txt('bookState',!m?'未找到可读取的 Ghost':[m.scorer?'有路线模型':'无路线模型',m.edges?'有衔接表':'无衔接表',m.similarity!=null?'IM 相似度 '+m.similarity+'/100':m.scorecard?'有评测卡':'无评测卡'].join(' · '));
+ txt('bookHint',!m?'读取连段库无需启动游戏。':m.original?'仅浏览原版数据。可在安装与设置中复制符合条件的单一对局模型。':!playing?'此模型仅供浏览。测试需要至少 5 场单一对局录像和就绪的复盘组件。':m.count<100?'未满 100 场，可补训衔接和评测。':'可在下方补训路线、衔接和评测。');
+ const devices=data.devices?.filter(([k])=>data.trainers?.includes(k))||[];
+ options('routeDevice',devices.length?devices:[['','请先安装训练工具']],$('routeDevice').value||data.preferred);
+ $('routeDevice').disabled=$('retrain').disabled=!playing||!devices.length||data.job.running;
+ $('routesOnTrain').disabled=data.job.running;
+ for(const b of all('#bookBody button,#bookBody select,#bookBody input'))b.disabled=data.job.running;
+ if(comboPage&&bookTicket===m?.book)drawBook(comboPage);
+}
+function bookView(){
+ const entries=(data.books||[]).map(b=>[b.book,(b.original?'BB IM · ':'')+b.name+' / '+b.role+' vs '+(data.characters[b.versus]||'多角色')+' · '+b.count+' 场 · '+b.key]);
+ const old=$('book').value;
+ options('book',entries.length?entries:[['','暂无模型']],old||saved('book','')||$('ghost').value);
+ if(bookTicket&&bookTicket!==$('book').value)comboPage=null;
+ chooseBook();
+}
+function filterBook(){
+ return {find:$('routeFind').value,kind:$('routeKind').value,condition:$('routeCondition').value,sort:$('routeSort').value}
+}
+function pageBook(extra={}){
+ if(!bookModel()||data.job.running)return;
+ const req={...comboQuery,...extra,book:$('book').value};
+ if(demo){comboQuery=req;comboPage=demoBook(req);chooseBook();return}
+ call('combo_page',req)
+}
+function bookEvents(op,payload){
+ if(op==='game'||op==='uninstall'||op==='combo_read'){
+   comboPage=null;bookTicket='';
+ }
+ if(op==='combo_page'&&!data.error&&data.combo&&payload.book===$('book').value){
+   comboQuery=payload;comboPage=data.combo;bookTicket=payload.book;
+ }
+ const j=data.job;
+ if(j.id&&!j.running&&j.id!==lastBookJob&&['combo_read','combo_probe','routes'].includes(j.kind)){
+   lastBookJob=j.id;
+   if(j.kind==='combo_read'){
+     if(!j.error&&j.book===$('book').value){
+       comboQuery=filterBook();afterPoll=['combo_page',{...comboQuery,book:j.book}];
+     }
+   }else if(comboPage&&bookTicket===$('book').value){
+     afterPoll=['combo_page',{...comboQuery,book:bookTicket}];
+   }
+ }
+}
+function valuesAt(id,rows){
+ const t=$(id);t.replaceChildren();
+ for(const [label,value] of rows){const a=el('div','');a.append(el('small',label),el('b',value));t.append(a)}
+}
+function tableRows(id,rows){
+ const body=$(id);body.replaceChildren();
+ for(const [cells,info,css] of rows){
+   const tr=el('tr','',css||'');if(info)tr.title=info;
+   for(const value of cells)tr.append(el('td',value));body.append(tr)
+ }
+ body.parentElement.parentElement.scrollTop=0;
+}
+function drawBook(c){
+ const active=data.job.running,az=c.az,m=bookModel(),list=$('routeRows');
+ const rate=(r)=>!r.valid?'—':r.modes.length>1?'混合':(r.modes[0]==='continue'?'续':'')+r.ok+'/'+r.valid;
+ const isAZ=m.char===22;
+ show('azStats',isAZ);
+ if(isAZ&&az)valuesAt('azLine',[['前招',az.opportunities],['输入迹象',az.inputs],['实际出招',az.moves],['236D 命中',az.hits],['冲刺',az.dashes],['追加命中',az.followups]]);
+ txt('bookCount',c.count+' 条路线');txt('caseCount',c.games+' 场录像 · 筛选出 '+c.total+' 次');
+ list.replaceChildren();
+ for(const r of c.routes){
+   const button=action('',()=>pageBook({route:r.id,index:0,sample:''}));
+   button.className='routeRow';button.disabled=active;
+   button.setAttribute('aria-pressed',r.id===c.route);
+   button.title=r.games+' 场录像 · 最多 '+r.hits+' 击 · 已测 '+r.tested+' 个样本';
+   for(const v of [r.label,r.count,r.damage,rate(r)])button.append(el('span',v));
+   list.append(button)
+ }
+ if(!c.count)list.append(el('p','没有符合条件的路线。可清空搜索词，改选“全部样本”再筛选。','note step'));
+ show('routePager',c.count>c.size);show('routeDetail',!!c.detail);
+ txt('routePage',(1+c.offset/c.size)+' / '+Math.ceil(c.count/c.size));
+ $('prevRoute').disabled=active||!c.offset;$('nextRoute').disabled=active||c.offset+c.size>=c.count;
+ if(!c.detail)return;
+ const r=c.routes.find(r=>r.id===c.route),s=c.detail;
+ txt('routeLabel',r.label);txt('sampleTag','原录像  /  '+r.games+' 场 · '+r.count+' 次');
+ txt('sampleSide','P'+(s.side+1)+' · '+m.role+' vs '+data.characters[s.opp]);
+ options('case',c.samples.map((v,i)=>[v.id,(i+1+c.index)+' · R'+v.round+' F'+v.frame+' / '+v.hits+' 击 · '+v.damage+' HP'+(v.cached?'':' · 无缓存')]),c.sample);
+ $('prevCase').disabled=active||!c.index;$('nextCase').disabled=active||c.index+c.batch>=r.count;
+ const states=[s.fc?'FC':s.ch?'CH':'',s.od?'OD':'',s.wall<=120?'近版边':'版中'].filter(Boolean);
+ txt('sampleFile',s.file+' · '+states.join(' · '));
+ valuesAt('caseFacts',[['起手 Heat',s.heat+'%'],['对手高度',s.height+' px'],['距离',s.distance+' px'],['距版边',s.wall+' px']]);
+ show('sampleGauges',isAZ);
+ if(isAZ)txt('sampleGauges','角色槽 · 己方 '+s.self_gauges.join(' / ')+'，对手 '+s.gauges.join(' / ')+'。记录值经过取整，不能仅凭 0 判断有无弱点。');
+ show('caseAz',!!s.az);
+ const frame=n=>n==null?'—':'F'+n;
+ txt('caseAz',s.checks.map(a=>a.note+' · 按 D '+frame(a.press)+(a.press==null?'':'（'+a.held+'F）')+' · 出招 '+frame(a.action)+' · 命中 '+frame(a.hit)).join(' ｜ ')||s.az);
+ tableRows('routeSteps',s.steps.map((x,i)=>[[x.label+(x.hit?' ●':''),frame(x.frame),i?'+'+x.delta:'—',x.height,x.distance],x.action+' · 起始 '+frame(x.start)+' · Heat '+x.heat+'% · 距版边 '+x.wall+' px',x.hit?'':'muted']));
+ const edges=c.edges||[],limit=x=>x<0?'未测':x===32767?'到上限':x;
+ show('edgeFold',edges.length>0);txt('edgeCount',edges.length+' 处有数据');
+ $('edgeRows').replaceChildren(...edges.map(x=>{
+   const line=el('div','','step');
+   line.append(el('b',x.label+(x.air?' · 对手空中':' · 对手地面')+' · 测量 '+x.measured+' 次'),
+     el('p','距离 '+x.near+' 至 '+limit(x.far)+' px · 延迟 '+limit(x.late)+' F','note'));
+   if(x.up>=0||x.down>=0||x.wall>=0)line.append(el('p','对手上移 '+limit(x.up)+' / 下移 '+limit(x.down)+' · 距版边 '+limit(x.wall)+' px','note'));
+   return line
+ }));
+ txt('inputSpan','双方按各自朝右记法 · 共 '+s.inputs.length+' 帧');
+ const hits=new Set(s.steps.filter(t=>t.hit).map(x=>x.frame));
+ tableRows('inputData',s.inputs.map(v=>[[frame(v.frame),v.self,v.opp],'',hits.has(v.frame)?'red':'']));
+ const probe=c.probe,test=m.playable&&data.check.installed&&!data.check.outdated;
+ const reason=!test?'仅供浏览。请在复盘目录中选择单一对局 Ghost。':!s.hits?'此处没有首击命中，可查阅按键和动作。':!s.cached?'原始 .dat 缓存缺失。仍可查看选手操作。':'';
+ const title=s.hits===1?'续击':'复现';
+ txt('probeTitle','Ghost '+title+'测试'+(probe?' · '+probe.ok+'/'+probe.valid:''));
+ txt('probeHint',reason||(s.hits===1?'检查 Ghost 能否在第一击后继续命中。':'以连续命中的动作顺序与原局完全相同为复现。其他路线和掉连分开统计。'));
+ show('probeLink',!!probe);$('probeLink').onclick=()=>call('open',{key:probe.key});
+ $('probeRun').disabled=$('probeTrials').disabled=active||!!reason;
+ $('probeVideo').disabled=active||!!reason||!data.video;
+}
+$('book').onchange=()=>{keep('book',$('book').value);comboPage=null;chooseBook()};
+$('readBook').onclick=()=>{
+ if(demo){bookTicket=$('book').value;comboQuery=filterBook();pageBook();return}
+ call('combo_read',{book:$('book').value});
+};
+$('comboFilters').onsubmit=e=>{e.preventDefault();comboQuery=filterBook();pageBook()};
+for(const [id,d] of [['prevRoute',-1],['nextRoute',1]])$(id).onclick=()=>{pageBook({offset:comboPage.offset+d*comboPage.size,route:'',index:0,sample:''});$('routeRows').scrollTop=0};
+for(const [id,d] of [['prevCase',-1],['nextCase',1]])$(id).onclick=()=>pageBook({index:comboPage.index+d*comboPage.batch,sample:''});
+$('case').onchange=()=>pageBook({sample:$('case').value});
+$('probeRun').onclick=()=>call('combo_probe',{book:bookTicket,sample:comboPage.sample,trials:Number($('probeTrials').value),video:$('probeVideo').checked&&!$('probeVideo').disabled});
+$('retrain').onclick=()=>{
+ if(!confirm('对所选模型执行专项训练和留出评测？将备份并更新专项文件，保留基础模型。请保持 Steam 登录并退出游戏。'))return;
+ call('routes',{book:$('book').value,device:$('routeDevice').value})
+};
+function demoBook(req){
+ // Offline preview only. Never attach invented rates to a real Ghost.
+ const labels=['236C > 6C 派生 > 236D','236C > 236D','5B > 5C','236C'];
+ const raws=labels.map((label,i)=>({id:String(i),label,damage:[1790,1500,1210,750][i],hits:[3,2,2,1][i],count:1,games:1,tested:0,valid:0}));
+ const rows=raws.filter((v,i)=>v.label.toLowerCase().includes(req.find.toLowerCase())&&
+    (req.kind==='all'||req.kind==='combo'&&i<3||req.kind==='single'&&i===3||req.kind==='az'&&i!==2)&&
+    ['any','mid','cached'].includes(req.condition));
+ rows.sort((a,b)=>b[req.sort]-a[req.sort]);
+ const r=rows.find(x=>x.id===req.route)||rows[0];
+ const c={bot:'demo',games:4,az:{opportunities:3,inputs:2,moves:2,hits:2,dashes:0,followups:0},total:rows.length,count:rows.length,routes:rows,offset:0,index:0,batch:40,size:12};
+ if(!r)return c;
+ const s={...r,file:'demo_'+r.id+'.dat',round:1,frame:102,side:0,opp:1,heat:12,height:0,distance:135,wall:710,self_gauges:[0,0,0],gauges:[0,0,0],az:r.id==='2'?'':r.id==='3'?'未观察到 236D':'236D 命中',cached:true,checks:[],
+ steps:r.label.split(' > ').map((label,i)=>({label,action:label,hit:true,frame:102+21*i,start:93+21*i,delta:21,height:i*10,distance:135+i*20,heat:12,wall:710})),
+ inputs:['2','3','6C','5','5'].map((v,i)=>({frame:91+i,self:v,opp:'5'}))};
+ return {...c,route:r.id,samples:[s],sample:s.id,detail:s}
+}
 function training(){
  let s=pinSource||$('player').value||saved('source','');pinSource='';
  const pair=target();
@@ -959,14 +1251,14 @@ function paint(){
  if(!data)return;
  const c=data.check,j=data.job,running=j.running;
  all('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab?'true':'false'));
- ['work','train','db','history','setup'].forEach(k=>show(k+'box',tab===k&&((c.installed&&!c.outdated)||k==='db'||k==='history'||k==='setup')));
+ ['work','train','db','history','setup','combo'].forEach(k=>show(k+'box',tab===k&&((c.installed&&!c.outdated)||k==='db'||k==='combo'||k==='history'||k==='setup')));
  show('noticeUpdate',!!c.outdated);
  const intro=!c.installed&&(tab==='work'||tab==='train');
  show('intro',intro);
  const [t,k,l]=sections[tab];txt('title',t);txt('kicker',k);txt('lead',l);show('preview',demo);
  installation(c);
  ['first','firstIsolate','firstBackup','firstCurrent','useCurrent','backup','isolate','importbots','clearReplay','showlogs','upgrade','verify','locate','lib','fixture','choose','build','reload','install','uninstall','reindex','trial','full','player','manual','device','consent','sample','exit'].forEach(k=>$(k).disabled=running);
- scanFields();training();makeHistory();dbView();drawJob();
+ scanFields();training();bookView();makeHistory();dbView();drawJob();
  if(running)all('.entry button').forEach(b=>b.disabled=true);
 }
 function fault(s){txt('err',s);show('err',!!s);if(s)$('err').scrollIntoView({block:'nearest'})}
@@ -997,7 +1289,7 @@ async function call(action,payload={}){
    const next=await response.json();
    if(action==='quit'&&!next.error){document.querySelector('main').replaceChildren(el('h2','工作台已关闭。可以关闭此标签页。','wide'));clearInterval(loop);return}
    let update=action!=='state'||!data||wasRunning!==next.job.running||data.job.id!==next.job.id;
-   data=next;wasRunning=next.job.running;
+   data=next;wasRunning=next.job.running;bookEvents(action,payload);
    if(action==='record'&&!data.error)clipPlan=null;
    if(action==='load_saved'&&!data.error){tab='work';disposed=data.job.id;keep('tab',tab);focusTop()}
    if(action==='local_matches'&&!data.error){viewKey=data.local_matches.key;focusTop()}
@@ -1068,11 +1360,12 @@ $('device').onchange=()=>{$('consent').checked=false;device()};$('consent').onch
 for(const b of all('[data-depth]'))b.onclick=()=>{defense=b.dataset.depth;keep('defense',defense);scanFields()};
 for(const b of all('[data-scope]'))b.onclick=()=>{scope=b.dataset.scope;scanFields()};
 $('go').onclick=()=>call('scan',{side,quick,defense,scope,bot:$('ghost').value,video:$('video').checked});
-$('build').onclick=()=>call('train',{source:$('player').value,device:$('device').value,consent:$('consent').checked});
+$('build').onclick=()=>call('train',{source:$('player').value,device:$('device').value,routes:$('routesOnTrain').checked,consent:$('consent').checked});
 $('result').onclick=()=>call('open',{key:data.job.result});
 $('dismiss').onclick=()=>{disposed=data.job.id;show('task',false)};
 if(demo){
  data={characters:["Ragna", "Jin", "Noel", "Rachel", "Taokaka", "Tager", "Litchi", "Arakune", "Bang", "Carl", "Hakumen", "Nu", "Tsubaki", "Hazama", "Mu", "Makoto", "Valkenhayn", "Platinum", "Relius", "Izayoi", "Amane", "Bullet", "Azrael", "Kagura", "Kokonoe", "Terumi", "Celica", "Lambda", "Hibiki", "Nine", "Naoto", "Izanami", "Susanoo", "Es", "Mai", "Jubei"],collections:[],directory:null,game:'D:\\SteamLibrary\\steamapps\\common\\BlazBlue Centralfiction',check:{installed:true,can_uninstall:true,message:'预览环境 · 组件已安装'},
+ books:[{key:'demo',book:'demo',name:'演示选手',char:22,versus:1,role:'Azrael',count:4,playable:false}],
  models:[{key:'sample',name:'示例选手 A',char:0,versus:1,role:'Ragna',count:8},{key:'sample2',name:'示例选手 B',char:0,versus:1,role:'Ragna',count:8}],
  replay:{name:'Ragna_vs_Jin.dat',chars:[0,1],roles:['Ragna','Jin'],rounds:[3539,5475,4325],key:'56e8e96a2400cfa3',technical:[true,true]},
  gpu:{name:'NVIDIA 显卡示例',version:'12.8',mem:12},devices:[['cuda128','NVIDIA GPU   /   CUDA 12.8'],['cpu','CPU 处理器']],preferred:'cuda128',sizes:{cuda128:'CUDA 12.8 版约 3.6 GB。'},history:[{key:'demo',side:1,match:'Ragna / Jin',bot:'模拟分支',count:8,video:0,time:'示例报告'}],sources:[],video:true,job:{id:'',running:false,log:[]}};
